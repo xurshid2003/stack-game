@@ -49,6 +49,14 @@ async def index(request):
     return web.FileResponse(ROOT / "index.html")
 
 
+async def stack_game(request):
+    return web.FileResponse(ROOT / "stack.html")
+
+
+async def tile_game(request):
+    return web.FileResponse(ROOT / "tile2048.html")
+
+
 async def submit(request):
     try:
         body = await request.json()
@@ -176,13 +184,38 @@ async def profile_sync(request):
     except (ValueError, TypeError, AttributeError):
         raise web.HTTPBadRequest(text="Invalid profile request")
 
+
+
+async def tile_score(request):
+    try:
+        body = await request.json()
+        uid, name = telegram_user(body.get("initData", ""))
+        score = body.get("score")
+        if type(score) is not int or not 0 <= score <= 1000000000:
+            raise ValueError("Invalid score")
+    except (ValueError, TypeError, AttributeError):
+        raise web.HTTPBadRequest(text="Invalid score request")
+    with sqlite3.connect(DB) as db:
+        db.execute("INSERT INTO tile_scores VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET name=excluded.name, score=MAX(tile_scores.score, excluded.score)", (uid, name, score))
+        best = db.execute("SELECT score FROM tile_scores WHERE user_id=?", (uid,)).fetchone()[0]
+    return web.json_response({"best": best})
+
+
+async def tile_ranking(request):
+    with sqlite3.connect(DB) as db:
+        rows = db.execute("SELECT name, score FROM tile_scores ORDER BY score DESC, user_id ASC LIMIT 100").fetchall()
+    return web.json_response({"players": [{"name": n, "score": v} for n, v in rows]})
+
+
 def make_app():
     initialize()
     with sqlite3.connect(DB) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS tile_scores (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, score INTEGER NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS profiles (user_id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS profile_events (user_id INTEGER NOT NULL, event_id TEXT NOT NULL, PRIMARY KEY(user_id, event_id))")
     app = web.Application(client_max_size=32768)
-    app.add_routes([web.get("/", index), web.post("/api/score", submit), web.get("/api/leaderboard", ranking), web.post("/api/profile", profile_sync)])
+    app.add_routes([web.get("/", index), web.get("/stack", stack_game), web.get("/2048", tile_game),
+                    web.post("/api/2048/score", tile_score), web.get("/api/2048/leaderboard", tile_ranking), web.post("/api/score", submit), web.get("/api/leaderboard", ranking), web.post("/api/profile", profile_sync)])
     return app
 
 

@@ -60,3 +60,11 @@ Reyting uchun `server.py` o‘yinni va reyting API manzillarini bir xil domenda 
 Server `leaderboard.sqlite3` faylida rekordlarni saqlaydi. Hostingda bu fayl uchun doimiy disk kerak. `STACK_DB` orqali fayl joyini o‘zgartirish mumkin. Bitta server nusxasini ishlating.
 
 Reyting Telegram orqali ochilgan o‘yindan natija oladi. Ball o‘yin qurilmasidan yuboriladi, shu sababli soxta ball yuborish imkoniyati mavjud. Musobaqa uchun o‘yin natijasini serverda tekshirish kerak.
+
+## Game launcher
+The Railway root URL opens the Fox Game selection screen.
+- /stack — Stack
+- /2048 — 2048, with a separate leaderboard
+
+Deploy index.html, stack.html, tile2048.html and server.py together.
+Keep BOT_TOKEN and STACK_DB configured on the game server and keep the persistent volume attached. The bot GAME_URL remains the Railway root URL.

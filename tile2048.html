@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>2048 · Fox Game</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at top,#34415f,#141c30 60%,#0b1020);color:#f2f5ff;font-family:system-ui,sans-serif}
+main{width:min(480px,100%);margin:auto;padding:20px 16px max(24px,env(safe-area-inset-bottom))}
+a,button{font:inherit}button,a{touch-action:manipulation}button{cursor:pointer;color:inherit}
+.back{display:inline-flex;color:#c8d8f4;text-decoration:none;padding:8px 12px;border:1px solid #52617c;border-radius:10px;font-size:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 12px}
+h1{font-size:clamp(44px,12vw,72px);letter-spacing:-.065em;line-height:1;margin:0}
+.stats{display:flex;gap:7px}.stat{min-width:64px;padding:8px 10px;background:#26334d;border:1px solid #435472;border-radius:12px;text-align:center}
+.stat small{display:block;color:#aabbd5;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.stat strong{font-size:20px}
+.hint{color:#afbed8;font-size:14px;line-height:1.5;margin:0 0 17px}
+.board{position:relative;aspect-ratio:1;background:#26334c;border:1px solid #495874;border-radius:18px;touch-action:none;overflow:hidden}
+.slots{position:absolute;inset:3%;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:2%}
+.slot{background:#34415b;border-radius:11px}
+.tile{position:absolute;display:grid;place-items:center;border-radius:11px;font-weight:800;letter-spacing:-.045em;transition:left .12s ease,top .12s ease;box-shadow:inset 0 1px 0 #ffffff55,0 3px 6px #11182755;user-select:none}
+.controls{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}
+.controls button,.dialog button{border:1px solid #51617d;border-radius:11px;background:#293751;padding:10px 14px;font-weight:650}
+.controls button:disabled{opacity:.4;cursor:default}.controls button:first-child{background:#d9e7ff;color:#18253c}
+.notice{min-height:22px;color:#becde5;font-size:13px}
+.dialog{position:absolute;inset:0;display:grid;place-items:center;background:#111a2bc9;backdrop-filter:blur(5px);text-align:center;padding:16px}
+[hidden]{display:none!important}.dialog div{padding:20px;border:1px solid #657897;background:#24324b;border-radius:15px}.dialog h2{margin:0 0 12px}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="/">← Games</a>
+<header><h1>2048</h1><div class="stats"><div class="stat"><small>Score</small><strong id="score">0</strong></div><div class="stat"><small>Best</small><strong id="best">0</strong></div></div></header>
+<p class="hint">Swipe or use the arrow keys to slide the tiles. Matching numbers merge into a larger tile.</p>
+<div class="board" id="board" aria-label="2048 game board">
+<div class="slots" id="slots"></div><div class="dialog" id="dialog" hidden><div><h2 id="message">Game over</h2><button id="continue">New game</button></div></div>
+</div>
+<div class="controls"><button id="restart">New game</button><button id="undo">Undo</button><button id="rank">Rankings</button></div>
+<p class="notice" id="notice" role="status"></p>
+<div id="ranking" hidden><h2>2048 rankings</h2><ol id="list"></ol><button id="closeRank">Close</button></div>
+</main>
+<script>
+(function(){
+'use strict';
+var tg=window.Telegram&&Telegram.WebApp;
+try{if(tg){tg.ready();tg.expand();}}catch(e){}
+var board=document.getElementById('board'), slots=document.getElementById('slots');
+var scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),notice=document.getElementById('notice');
+var dialog=document.getElementById('dialog'),message=document.getElementById('message'),undoBtn=document.getElementById('undo');
+for(var i=0;i<16;i++){var cell=document.createElement('div');cell.className='slot';slots.appendChild(cell);}
+function read(k,d){try{var v=localStorage.getItem(k);return v===null?d:JSON.parse(v);}catch(e){return d;}}
+function write(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+var key='fox2048-'+(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user?tg.initDataUnsafe.user.id:'local');
+var best=Number(read(key+'-best',0))||0, saved=read(key,null), grid,score,previous=null,won=false,over=false;
+var colors={2:'#d8e6fa',4:'#b6d5f2',8:'#8eb9e7',16:'#7397dc',32:'#8278d2',64:'#a16dcb',128:'#c36cb2',256:'#dc768c',512:'#e6966c',1024:'#e9b961',2048:'#f3da77'};
+var elements=new Map(),nextId=1;
+function empty(){return Array.from({length:4},function(){return [null,null,null,null];});}
+function add(){
+ var free=[];for(var r=0;r<4;r++)for(var c=0;c<4;c++)if(!grid[r][c])free.push([r,c]);
+ if(!free.length)return;
+ var pos=free[Math.floor(Math.random()*free.length)];grid[pos[0]][pos[1]]={v:Math.random()<.9?2:4,id:nextId++};
+}
+function snapshot(){return {grid:grid.map(function(row){return row.map(function(t){return t?{v:t.v,id:t.id}:null;});}),score:score,won:won};}
+function persist(){write(key,{grid:grid,score:score,won:won});write(key+'-best',best);}
+function render(){
+ var active=new Set();
+ for(var r=0;r<4;r++)for(var c=0;c<4;c++){
+  var tile=grid[r][c];if(!tile)continue;active.add(tile.id);
+  var el=elements.get(tile.id);
+  if(!el){el=document.createElement('div');el.className='tile';board.insertBefore(el,dialog);elements.set(tile.id,el);}
+  // Match the inset and gaps of the background grid.
+  var size=22.75,step=24.75;
+  el.style.left=(3+c*step)+'%';el.style.top=(3+r*step)+'%';el.style.width=size+'%';el.style.height=size+'%';
+  el.style.background=colors[tile.v]||'#efd65d';el.style.color=tile.v<=8?'#243249':'#fff';
+  el.style.fontSize='clamp(16px,'+(tile.v>=1024?5:tile.v>=128?6:8)+'vw,38px)';el.textContent=tile.v;
+ }
+ elements.forEach(function(el,id){if(!active.has(id)){el.remove();elements.delete(id);}});
+ scoreEl.textContent=score;bestEl.textContent=best;undoBtn.disabled=!previous;
+ dialog.hidden=!over;
+}
+function canMove(){
+ for(var r=0;r<4;r++)for(var c=0;c<4;c++){
+  if(!grid[r][c])return true;
+  if(r<3&&grid[r+1][c]&&grid[r][c].v===grid[r+1][c].v)return true;
+  if(c<3&&grid[r][c+1]&&grid[r][c].v===grid[r][c+1].v)return true;
+ }return false;
+}
+function coord(dir,line,k){
+ if(dir==='left')return [line,k];if(dir==='right')return [line,3-k];
+ if(dir==='up')return [k,line];return [3-k,line];
+}
+function move(dir){
+ if(over)return;
+ var before=snapshot(),changed=false,gained=0;
+ for(var line=0;line<4;line++){
+  var arr=[];
+  for(var k=0;k<4;k++){var p=coord(dir,line,k),t=grid[p[0]][p[1]];if(t)arr.push(t);}
+  var merged=[];
+  for(var j=0;j<arr.length;j++){
+   if(j+1<arr.length&&arr[j].v===arr[j+1].v){
+    var v=arr[j].v*2;merged.push({v:v,id:nextId++});gained+=v;j++;
+   }else merged.push(arr[j]);
+  }
+  for(var n=0;n<4;n++){
+   var q=coord(dir,line,n),old=grid[q[0]][q[1]],now=merged[n]||null;
+   if((old?old.id:0)!==(now?now.id:0))changed=true;
+   grid[q[0]][q[1]]=now;
+  }
+ }
+ if(!changed)return;
+ previous=before;score+=gained;best=Math.max(best,score);add();
+ var has2048=grid.some(function(row){return row.some(function(t){return t&&t.v>=2048;});});
+ if(has2048&&!won){won=true;notice.textContent='2048! Keep playing for a higher score.';}
+ over=!canMove();message.textContent='Game over';
+ render();persist();syncScore();
+}
+function newGame(){
+ grid=empty();score=0;previous=null;won=false;over=false;notice.textContent='';
+ add();add();render();persist();
+}
+function undo(){
+ if(!previous)return;
+ grid=previous.grid;score=previous.score;won=previous.won;previous=null;over=false;
+ render();persist();notice.textContent='Last move undone.';
+}
+var syncing=false, acknowledged=Number(read(key+'-sent',0))||0;
+async function syncScore(){
+ if(!tg||!tg.initData||best<=acknowledged||syncing)return;
+ var sent=best;syncing=true;
+ try{
+  var res=await fetch('/api/2048/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,score:sent})});
+  if(!res.ok)throw Error();
+  var data=await res.json();
+  best=Math.max(best,Number(data.best)||0);
+  acknowledged=Math.max(acknowledged,best);write(key+'-sent',acknowledged);
+  write(key+'-best',best);bestEl.textContent=best;
+ }catch(e){}finally{syncing=false;if(best>sent)syncScore();}
+}
+window.addEventListener('pagehide',function(){
+ persist();
+ if(tg&&tg.initData&&best>acknowledged)fetch('/api/2048/score',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,score:best})}).catch(function(){});
+});
+window.addEventListener('online',syncScore);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)syncScore();});
+document.addEventListener('keydown',function(e){
+ var dirs={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down'};
+ if(dirs[e.key]){e.preventDefault();move(dirs[e.key]);}
+});
+var start=null;
+board.addEventListener('pointerdown',function(e){start=[e.clientX,e.clientY];board.setPointerCapture(e.pointerId);});
+board.addEventListener('pointerup',function(e){
+ if(!start)return;var dx=e.clientX-start[0],dy=e.clientY-start[1];start=null;
+ if(Math.max(Math.abs(dx),Math.abs(dy))<22)return;
+ move(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));
+});
+board.addEventListener('pointercancel',function(){start=null;});
+document.getElementById('restart').onclick=function(){if(score===0||over||confirm('Start a new game?'))newGame();};
+document.getElementById('continue').onclick=newGame;undoBtn.onclick=undo;
+document.getElementById('rank').onclick=async function(){
+ var panel=document.getElementById('ranking'),list=document.getElementById('list');panel.hidden=false;list.textContent='Loading…';
+ try{var res=await fetch('/api/2048/leaderboard');if(!res.ok)throw Error();var data=await res.json();
+ list.textContent='';if(!data.players.length)list.textContent='No scores yet.';
+ data.players.forEach(function(p){var li=document.createElement('li');li.textContent=p.name+' — '+p.score;list.appendChild(li);});
+ }catch(e){list.textContent='Could not load rankings.';}
+};
+document.getElementById('closeRank').onclick=function(){document.getElementById('ranking').hidden=true;};
+if(saved&&Array.isArray(saved.grid)&&saved.grid.length===4&&saved.grid.every(function(r){return Array.isArray(r)&&r.length===4;})){
+ grid=saved.grid;score=Number(saved.score)||0;won=!!saved.won;over=!canMove();
+ grid.forEach(function(r){r.forEach(function(t){if(t)nextId=Math.max(nextId,t.id+1);});});
+ best=Math.max(best,score);message.textContent='Game over';render();persist();
+}else newGame();
+syncScore();
+if(tg&&tg.initData) {
+ fetch('/api/2048/score',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({initData:tg.initData,score:best})})
+ .then(function(r){if(!r.ok)throw Error();return r.json();})
+ .then(function(data){best=Math.max(best,Number(data.best)||0);write(key+'-best',best);bestEl.textContent=best;})
+ .catch(function(){});
+}
+})();
+</script>
+</body>
+</html>
