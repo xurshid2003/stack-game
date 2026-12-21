@@ -68,3 +68,6 @@ The Railway root URL opens the Fox Game selection screen.
 
 Deploy index.html, stack.html, tile2048.html and server.py together.
 Keep BOT_TOKEN and STACK_DB configured on the game server and keep the persistent volume attached. The bot GAME_URL remains the Railway root URL.
+
+## Catch Up
+Catch Up is available at /catchup and from the game launcher. It has its own leaderboard and uses the existing persistent database.

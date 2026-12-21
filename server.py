@@ -1,3 +1,4 @@
+from contextlib import closing
 import hashlib
 import hmac
 import json
@@ -14,7 +15,7 @@ DB = os.environ.get("STACK_DB", str(ROOT / "leaderboard.sqlite3"))
 
 
 def initialize():
-    with sqlite3.connect(DB) as db:
+    with closing(sqlite3.connect(DB)) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS scores (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, score INTEGER NOT NULL)")
 
 
@@ -66,7 +67,7 @@ async def submit(request):
             raise web.HTTPBadRequest(text="Invalid score")
     except (ValueError, TypeError, AttributeError):
         raise web.HTTPBadRequest(text="Invalid request")
-    with sqlite3.connect(DB) as db:
+    with closing(sqlite3.connect(DB)) as db, db:
         db.execute("INSERT INTO scores VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET name=excluded.name, score=MAX(scores.score, excluded.score)", (uid, name, score))
         own = db.execute("SELECT score FROM scores WHERE user_id=?", (uid,)).fetchone()[0]
         rank = 1 + db.execute("SELECT COUNT(*) FROM scores WHERE score > ? OR (score = ? AND user_id < ?)", (own, own, uid)).fetchone()[0]
@@ -74,7 +75,7 @@ async def submit(request):
 
 
 async def ranking(request):
-    with sqlite3.connect(DB) as db:
+    with closing(sqlite3.connect(DB)) as db, db:
         rows = db.execute("SELECT name, score FROM scores ORDER BY score DESC, user_id ASC LIMIT 100").fetchall()
     return web.json_response({"players": [{"name": n, "score": s} for n, s in rows]})
 
@@ -162,7 +163,7 @@ async def profile_sync(request):
         events = body.get("events", [])
         if not isinstance(events, list) or len(events) > 100:
             raise ValueError("Invalid events")
-        with sqlite3.connect(DB) as db:
+        with closing(sqlite3.connect(DB)) as db, db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT data FROM profiles WHERE user_id=?", (uid,)).fetchone()
             p = json.loads(row[0]) if row else new_profile(body.get("legacy"))
@@ -195,31 +196,153 @@ async def tile_score(request):
             raise ValueError("Invalid score")
     except (ValueError, TypeError, AttributeError):
         raise web.HTTPBadRequest(text="Invalid score request")
-    with sqlite3.connect(DB) as db:
+    with closing(sqlite3.connect(DB)) as db, db:
         db.execute("INSERT INTO tile_scores VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET name=excluded.name, score=MAX(tile_scores.score, excluded.score)", (uid, name, score))
         best = db.execute("SELECT score FROM tile_scores WHERE user_id=?", (uid,)).fetchone()[0]
     return web.json_response({"best": best})
 
 
 async def tile_ranking(request):
-    with sqlite3.connect(DB) as db:
+    with closing(sqlite3.connect(DB)) as db, db:
         rows = db.execute("SELECT name, score FROM tile_scores ORDER BY score DESC, user_id ASC LIMIT 100").fetchall()
     return web.json_response({"players": [{"name": n, "score": v} for n, v in rows]})
 
 
+async def catch_score(request):
+    try:
+        body = await request.json()
+        uid, name = telegram_user(body.get("initData", ""))
+        score = body.get("score")
+        if type(score) is not int or not 0 <= score <= 1000000000:
+            raise ValueError("Invalid score")
+    except (ValueError, TypeError, AttributeError):
+        raise web.HTTPBadRequest(text="Invalid score request")
+    with closing(sqlite3.connect(DB)) as db, db:
+        db.execute("INSERT INTO catch_scores VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET name=excluded.name, score=MAX(catch_scores.score, excluded.score)", (uid, name, score))
+        best = db.execute("SELECT score FROM catch_scores WHERE user_id=?", (uid,)).fetchone()[0]
+    return web.json_response({"best": best})
+
+
+async def catch_ranking(request):
+    with closing(sqlite3.connect(DB)) as db, db:
+        rows = db.execute("SELECT name, score FROM catch_scores ORDER BY score DESC, user_id ASC LIMIT 100").fetchall()
+    return web.json_response({"players": [{"name": n, "score": v} for n, v in rows]})
+
+
+async def catch_game(request):
+    return web.FileResponse(ROOT / "catchup.html")
+
+
+async def catch_skins(request):
+    try:
+        body = await request.json()
+        uid, _ = telegram_user(body.get("initData", ""))
+        selected = body.get("skins")
+        if selected is not None:
+            if not isinstance(selected, dict) or any(type(selected.get(k)) is not int or not 0 <= selected[k] < 10 for k in ("ball", "road")):
+                raise ValueError("Invalid skins")
+        with closing(sqlite3.connect(DB)) as db, db:
+            if selected is not None:
+                db.execute("INSERT INTO catch_skins VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET ball=excluded.ball, road=excluded.road", (uid, selected["ball"], selected["road"]))
+            row = db.execute("SELECT ball, road FROM catch_skins WHERE user_id=?", (uid,)).fetchone()
+        return web.json_response({"skins": {"ball": row[0], "road": row[1]} if row else {"ball": 0, "road": 0}})
+    except (ValueError, TypeError, AttributeError):
+        raise web.HTTPBadRequest(text="Invalid skin request")
+
+
+
+CATCH_PRICES = [0, 100, 100, 250, 250, 500, 500, 1000, 1000, 1000]
+
+
+def catch_wallet_initial(db, uid):
+    row = db.execute("SELECT ball, road FROM catch_skins WHERE user_id=?", (uid,)).fetchone()
+    ball, road = row if row else (0, 0)
+    return {"gems": 0, "owned": {"ball": sorted({0, ball}), "road": sorted({0, road})},
+            "selected": {"ball": ball, "road": road}}
+
+
+def catch_wallet_action(wallet, action):
+    kind = action.get("kind")
+    if kind == "stage":
+        stage = action.get("stage")
+        run = action.get("run")
+        if type(stage) is not int or not 1 <= stage <= 10000 or not isinstance(run, str) or not 1 <= len(run) <= 50:
+            raise ValueError("Invalid stage")
+        return "stage:" + run + ":" + str(stage), 10
+    if kind == "gem":
+        return None, 1
+    if kind in ("buy", "equip"):
+        category, index = action.get("category"), action.get("index")
+        if category not in ("ball", "road") or type(index) is not int or not 0 <= index < 10:
+            raise ValueError("Invalid skin")
+        if kind == "buy":
+            if index not in wallet["owned"][category]:
+                if wallet["gems"] < CATCH_PRICES[index]:
+                    raise ValueError("Not enough gems")
+                wallet["gems"] -= CATCH_PRICES[index]
+                wallet["owned"][category].append(index)
+        else:
+            if index not in wallet["owned"][category]:
+                raise ValueError("Skin not owned")
+            wallet["selected"][category] = index
+        return None, 0
+    raise ValueError("Invalid action")
+
+
+async def catch_store(request):
+    try:
+        body = await request.json()
+        uid, _ = telegram_user(body.get("initData", ""))
+        actions = body.get("actions", [])
+        if not isinstance(actions, list) or len(actions) > 100:
+            raise ValueError("Invalid actions")
+        with closing(sqlite3.connect(DB)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT data FROM catch_wallets WHERE user_id=?", (uid,)).fetchone()
+            wallet = json.loads(row[0]) if row else catch_wallet_initial(db, uid)
+            for action in actions:
+                eid = action.get("id")
+                if not isinstance(eid, str) or not 1 <= len(eid) <= 100:
+                    raise ValueError("Invalid action ID")
+                if db.execute("SELECT 1 FROM catch_wallet_events WHERE user_id=? AND event_id=?", (uid, eid)).fetchone():
+                    continue
+                # Stage IDs are derived from the run and stage to prevent duplicate rewards.
+                stage_id = None
+                if action.get("kind") == "stage":
+                    run, stage = action.get("run"), action.get("stage")
+                    if not isinstance(run, str) or type(stage) is not int:
+                        raise ValueError("Invalid stage")
+                    stage_id = "stage:" + run + ":" + str(stage)
+                    if db.execute("SELECT 1 FROM catch_wallet_events WHERE user_id=? AND event_id=?", (uid, stage_id)).fetchone():
+                        continue
+                marker, reward = catch_wallet_action(wallet, action)
+                wallet["gems"] += reward
+                db.execute("INSERT INTO catch_wallet_events VALUES (?, ?)", (uid, stage_id or eid))
+            db.execute("INSERT INTO catch_wallets VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data", (uid, json.dumps(wallet)))
+        return web.json_response({"wallet": wallet})
+    except (ValueError, TypeError, AttributeError):
+        raise web.HTTPBadRequest(text="Invalid store request")
+
+
 def make_app():
     initialize()
-    with sqlite3.connect(DB) as db:
+    with closing(sqlite3.connect(DB)) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS catch_wallets (user_id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS catch_wallet_events (user_id INTEGER NOT NULL, event_id TEXT NOT NULL, PRIMARY KEY(user_id, event_id))")
+        db.execute("CREATE TABLE IF NOT EXISTS catch_skins (user_id INTEGER PRIMARY KEY, ball INTEGER NOT NULL, road INTEGER NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS catch_scores (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, score INTEGER NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS tile_scores (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, score INTEGER NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS profiles (user_id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS profile_events (user_id INTEGER NOT NULL, event_id TEXT NOT NULL, PRIMARY KEY(user_id, event_id))")
     app = web.Application(client_max_size=32768)
-    app.add_routes([web.get("/", index), web.get("/stack", stack_game), web.get("/2048", tile_game),
+    app.add_routes([web.get("/", index), web.get("/stack", stack_game), web.get("/2048", tile_game), web.get("/catchup", catch_game),
+                    web.post("/api/catchup/store", catch_store), web.post("/api/catchup/skins", catch_skins), web.post("/api/catchup/score", catch_score), web.get("/api/catchup/leaderboard", catch_ranking),
                     web.post("/api/2048/score", tile_score), web.get("/api/2048/leaderboard", tile_ranking), web.post("/api/score", submit), web.get("/api/leaderboard", ranking), web.post("/api/profile", profile_sync)])
     return app
 
 
 if __name__ == "__main__":
     web.run_app(make_app(), host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))
+
 
 

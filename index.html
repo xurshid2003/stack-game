@@ -17,6 +17,7 @@ h1,h2,p{margin:0}h1{font-size:clamp(25px,6vw,38px);letter-spacing:-.045em}header
 .art{height:clamp(125px,32vw,220px);display:grid;place-items:center;overflow:hidden;position:relative}
 .stack{background:radial-gradient(ellipse at 50% 75%,#5ea6b7,#314f7b 55%,#223554)}
 .puzzle{background:radial-gradient(ellipse at 50% 20%,#dc986a,#a55748 55%,#603e50)}
+.catch{background:radial-gradient(ellipse at 50% 30%,#f5d7c2,#c38b9d 65%,#754e7a)}
 .tower{width:100%;height:100%;filter:drop-shadow(0 10px 14px #162a4c88)}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;transform:rotate(-9deg);width:min(68%,145px)}
 .tiles span{aspect-ratio:1;display:grid;place-items:center;border-radius:8px;background:#f2c884;color:#543629;font-weight:800;font-size:clamp(12px,3vw,23px);box-shadow:0 3px 0 #814c39}
@@ -47,6 +48,19 @@ h1,h2,p{margin:0}h1{font-size:clamp(25px,6vw,38px);letter-spacing:-.045em}header
 <a class="card" href="/2048">
 <div class="art puzzle"><div class="tiles" aria-hidden="true"><span>2</span><span>4</span><span>8</span><span>16</span><span>32</span><span>64</span><span>128</span><span>256</span><span>2048</span></div></div>
 <div class="info"><h2>2048</h2><p class="desc">Slide and merge the tiles.</p><div class="play">Play <span class="arrow">→</span></div></div>
+</a>
+
+<a class="card" href="/catchup">
+<div class="art catch"><svg class="tower" viewBox="0 0 180 175" aria-hidden="true">
+<path fill="#fbf1e9" d="M75 18h30l68 147H7z"/>
+<path fill="#e986ad" d="M75 18 7 165V55z"/><path fill="#70cbd0" d="M105 18l68 147V55z"/>
+<path fill="#57a9b3" d="M74 69l17-4 9 6v18l-17 5-9-7z"/>
+<path fill="#9ee0dd" d="M74 69l17-4 9 6-17 5z"/>
+<ellipse cx="90" cy="139" rx="19" ry="5" fill="#353a4844"/>
+<defs><radialGradient id="ball"><stop stop-color="#748093"/><stop offset="1" stop-color="#202735"/></radialGradient></defs>
+<circle cx="90" cy="121" r="18" fill="url(#ball)"/>
+</svg></div>
+<div class="info"><h2>Catch Up</h2><p class="desc">Roll, dodge and collect gems.</p><div class="play">Play <span class="arrow">→</span></div></div>
 </a>
 </section>
 </main>
