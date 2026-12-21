@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>Stack tower</title>
+<meta name="claude:search" content="A one-tap 3D isometric block stacking game for phone and desktop with a Play button and 20 color skins. Blocks slide alternately along two axes; tap or press space to drop one onto the tower and any overhang is cut off from that side. Background and block colors shift as the tower grows. Similar to Ketchapp's Stack.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: full-height single column; isometric canvas fills it, score floats on top, menu and skin sheet overlay it */
+:root {
+  --bg: #3f9d9b;
+  --fg: #ffffff;
+  --soft: rgba(255, 255, 255, .78);
+  --accent: #fff6a8;
+  --accent-ink: #1e3a3a;
+  --sheet: rgba(18, 32, 40, .94);
+  --line: rgba(255, 255, 255, .22);
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.wrap { height: 100%; max-width: 520px; margin: 0 auto; position: relative; background: var(--bg); overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; }
+.hud {
+  position: absolute; inset: 0 0 auto 0;
+  padding-block: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; justify-content: space-between; align-items: flex-start;
+  pointer-events: none;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, .18);
+}
+.score { font-family: var(--font-display); font-size: 4.5rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.best { color: var(--soft); font-size: .8125rem; letter-spacing: .1em; text-transform: uppercase; text-align: right; font-variant-numeric: tabular-nums; line-height: 1.4; }
+
+.overlay {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px;
+  padding-top: 26%; padding-inline: 16px;
+  text-align: center; pointer-events: none;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, .18);
+}
+.overlay h1 { font-family: var(--font-display); font-size: 2.75rem; margin: 0; text-wrap: balance; }
+.overlay p { margin: 0; color: var(--soft); max-width: 28ch; text-wrap: balance; }
+.actions { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; width: min(260px, 100%); pointer-events: auto; text-shadow: none; }
+
+.btn {
+  font: inherit; font-weight: 600; cursor: pointer;
+  min-height: 52px; padding: 0 24px; border-radius: 999px; border: 2px solid transparent;
+  letter-spacing: .06em; text-transform: uppercase; font-size: .9375rem;
+  transition: transform .12s ease;
+}
+.btn:active { transform: scale(.97); }
+.btn:focus-visible, .cell:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.btn.play { background: var(--accent); color: var(--accent-ink); font-family: var(--font-display); font-size: 1.25rem; min-height: 60px; box-shadow: 0 8px 24px rgba(0, 0, 0, .22); }
+.btn.ghost { background: rgba(255, 255, 255, .14); color: var(--fg); border-color: var(--line); }
+.btn.small { min-height: 40px; padding: 0 16px; font-size: .8125rem; }
+
+.panel {
+  position: absolute; inset: 0; z-index: 5;
+  display: flex; align-items: flex-end;
+  background: rgba(0, 0, 0, .45);
+}
+.sheet {
+  width: 100%; max-height: 82%; display: flex; flex-direction: column; min-height: 0;
+  background: var(--sheet); border-radius: 20px 20px 0 0;
+  padding-top: 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.sheet-head h2 { margin: 0; font-family: var(--font-display); font-size: 1.5rem; }
+.grid {
+  overflow-y: auto; min-height: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px;
+  padding: 3px;
+}
+.cell {
+  font: inherit; color: var(--fg); cursor: pointer; background: rgba(255, 255, 255, .06);
+  border: 2px solid transparent; border-radius: 14px; padding: 8px 8px 10px;
+  display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 0;
+}
+.cell[aria-pressed="true"] { border-color: var(--accent); background: rgba(255, 246, 168, .12); }
+.swatch { height: 52px; border-radius: 8px; }
+.cell span { font-size: .8125rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap">
+
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <canvas id="c" aria-label="Stack game board"></canvas>
+  <div class="hud">
+    <div class="score" id="score">0</div>
+    <div class="best">Best<br><span id="best">0</span></div>
+  </div>
+  <div class="overlay" id="overlay">
+    <h1 id="title">Stack</h1>
+    <p id="sub">Tap to drop the block. Land it exactly to keep its size.</p>
+    <div class="actions">
+      <button class="btn play" id="playBtn" type="button">Play</button>
+      <button class="btn ghost" id="skinBtn" type="button">Skins</button>
+    </div>
+  </div>
+  <div class="panel" id="panel" hidden>
+    <div class="sheet" role="dialog" aria-label="Choose a skin">
+      <div class="sheet-head">
+        <h2>Skins</h2>
+        <button class="btn ghost small" id="closeBtn" type="button">Close</button>
+      </div>
+      <div class="grid" id="grid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var canvas = document.getElementById('c');
+  var ctx = canvas.getContext('2d');
+  var scoreEl = document.getElementById('score');
+  var bestEl = document.getElementById('best');
+  var overlay = document.getElementById('overlay');
+  var titleEl = document.getElementById('title');
+  var subEl = document.getElementById('sub');
+  var playBtn = document.getElementById('playBtn');
+  var skinBtn = document.getElementById('skinBtn');
+  var panel = document.getElementById('panel');
+  var closeBtn = document.getElementById('closeBtn');
+  var grid = document.getElementById('grid');
+
+  var VW = 440, BH = 24, START = 140, RANGE = 115, PERFECT = 5;
+  var COS = 0.866, SIN = 0.5;
+  var scale = 1, VH = 800, dpr = 1;
+
+  // n name, h base hue (null = random each game), st hue step per block, sw hue swing,
+  // s saturation, l lightness, lw lightness wave, bg [top sat, top light, bottom sat, bottom light]
+  var SKINS = [
+    { n: 'Classic',  h: null, st: 5,   sw: 0,  s: 62,  l: 56, lw: 0,  bg: [38, 42, 48, 74] },
+    { n: 'Ocean',    h: 195,  st: 0,   sw: 22, s: 70,  l: 54, lw: 0,  bg: [45, 36, 55, 72] },
+    { n: 'Sunset',   h: 8,    st: 2.5, sw: 0,  s: 85,  l: 56, lw: 0,  bg: [55, 40, 70, 72] },
+    { n: 'Forest',   h: 120,  st: 0,   sw: 25, s: 50,  l: 48, lw: 0,  bg: [35, 30, 45, 62] },
+    { n: 'Candy',    h: 330,  st: 0,   sw: 35, s: 75,  l: 68, lw: 0,  bg: [55, 60, 60, 86] },
+    { n: 'Lavender', h: 270,  st: 3,   sw: 0,  s: 50,  l: 70, lw: 0,  bg: [35, 50, 45, 82] },
+    { n: 'Mono',     h: 0,    st: 0,   sw: 0,  s: 0,   l: 56, lw: 12, bg: [0, 34, 0, 70] },
+    { n: 'Neon',     h: 300,  st: 10,  sw: 0,  s: 100, l: 56, lw: 0,  bg: [60, 10, 60, 22] },
+    { n: 'Lava',     h: 8,    st: 0,   sw: 14, s: 92,  l: 50, lw: 0,  bg: [60, 16, 70, 34] },
+    { n: 'Mint',     h: 150,  st: 0,   sw: 20, s: 55,  l: 68, lw: 0,  bg: [40, 48, 50, 82] },
+    { n: 'Gold',     h: 45,   st: 0,   sw: 8,  s: 88,  l: 54, lw: 6,  bg: [50, 30, 60, 62] },
+    { n: 'Sakura',   h: 345,  st: 0,   sw: 10, s: 75,  l: 78, lw: 0,  bg: [45, 62, 50, 90] },
+    { n: 'Arctic',   h: 200,  st: 0,   sw: 12, s: 60,  l: 80, lw: 0,  bg: [40, 56, 40, 88] },
+    { n: 'Grape',    h: 285,  st: 0,   sw: 20, s: 62,  l: 48, lw: 0,  bg: [45, 28, 50, 56] },
+    { n: 'Desert',   h: 30,   st: 0,   sw: 12, s: 60,  l: 62, lw: 0,  bg: [40, 45, 55, 75] },
+    { n: 'Toxic',    h: 90,   st: 6,   sw: 0,  s: 95,  l: 50, lw: 0,  bg: [40, 10, 60, 20] },
+    { n: 'Cherry',   h: 350,  st: 2,   sw: 0,  s: 80,  l: 48, lw: 0,  bg: [45, 30, 55, 58] },
+    { n: 'Sky',      h: 210,  st: 0,   sw: 15, s: 80,  l: 64, lw: 0,  bg: [50, 52, 50, 86] },
+    { n: 'Spectrum', h: null, st: 18,  sw: 0,  s: 80,  l: 58, lw: 0,  bg: [38, 40, 48, 72] },
+    { n: 'Midnight', h: 235,  st: 0,   sw: 20, s: 70,  l: 42, lw: 0,  bg: [45, 10, 55, 24] }
+  ];
+
+  var skinIdx = 0;
+  try {
+    var saved = parseInt(localStorage.getItem('stack-skin') || '0', 10);
+    if (saved >= 0 && saved < SKINS.length) skinIdx = saved;
+  } catch (e) {}
+  var skin = SKINS[skinIdx];
+
+  var best = 0;
+  try { best = parseInt(localStorage.getItem('stack-best') || '0', 10) || 0; } catch (e) {}
+  bestEl.textContent = best;
+
+  var stack, cur, pieces, rings, cam, camTarget, score, state, hueBase, bgHue, combo, speed, lastT;
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function hueRaw(i, sk, base) {
+    sk = sk || skin;
+    var h0 = sk.h == null ? (base == null ? hueBase : base) : sk.h;
+    return h0 + sk.st * i + sk.sw * Math.sin(i * 0.3);
+  }
+  function hueOf(i) { return ((hueRaw(i) % 360) + 360) % 360; }
+  function lightOf(i) { return skin.l + skin.lw * Math.sin(i * 0.5); }
+  function hsl(h, s, l) { return 'hsl(' + h.toFixed(1) + ',' + s + '%,' + clamp(l, 6, 94).toFixed(1) + '%)'; }
+
+  function resize() {
+    var r = canvas.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    scale = r.width / VW;
+    VH = r.height / scale;
+  }
+
+  function proj(x, z, y) {
+    return [VW / 2 + (x - z) * COS, VH * 0.62 + (x + z) * SIN - y + cam];
+  }
+
+  function poly(pts, fill) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+
+  // one box: centre (cx,cz), size (w,d), vertical range y0..y1, colour from block index i
+  function box(cx, cz, w, d, y0, y1, i) {
+    var x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
+    var h = hueOf(i), l = lightOf(i), s = skin.s;
+    poly([proj(x0, z1, y1), proj(x1, z1, y1), proj(x1, z1, y0), proj(x0, z1, y0)], hsl(h, s, l - 16));
+    poly([proj(x1, z0, y1), proj(x1, z1, y1), proj(x1, z1, y0), proj(x1, z0, y0)], hsl(h, s, l - 6));
+    poly([proj(x0, z0, y1), proj(x1, z0, y1), proj(x1, z1, y1), proj(x0, z1, y1)], hsl(h, s, l + 8));
+  }
+
+  function topOutline(b, level, grow, alpha, lw, fillA) {
+    var y = (level + 1) * BH;
+    var x0 = b.cx - b.w / 2 - grow, x1 = b.cx + b.w / 2 + grow, z0 = b.cz - b.d / 2 - grow, z1 = b.cz + b.d / 2 + grow;
+    var p = [proj(x0, z0, y), proj(x1, z0, y), proj(x1, z1, y), proj(x0, z1, y)];
+    ctx.beginPath();
+    ctx.moveTo(p[0][0], p[0][1]);
+    for (var i = 1; i < 4; i++) ctx.lineTo(p[i][0], p[i][1]);
+    ctx.closePath();
+    if (fillA > 0) {
+      ctx.fillStyle = 'rgba(255,255,255,' + fillA + ')';
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,' + alpha + ')';
+    ctx.lineWidth = lw;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+
+  function reset() {
+    hueBase = Math.floor(Math.random() * 360);
+    bgHue = hueRaw(1);
+    stack = [{ cx: 0, cz: 0, w: START, d: START }];
+    pieces = []; rings = [];
+    cam = 0; camTarget = 0; score = 0; combo = 0; speed = 140;
+    scoreEl.textContent = '0';
+    spawn();
+    state = 'play';
+    overlay.hidden = true;
+  }
+
+  function spawn() {
+    var top = stack[stack.length - 1];
+    cur = { axis: stack.length % 2, off: -RANGE, dir: 1, w: top.w, d: top.d, top: top };
+  }
+
+  function curPos() {
+    var t = cur.top;
+    return { cx: cur.axis === 0 ? t.cx + cur.off : t.cx, cz: cur.axis === 1 ? t.cz + cur.off : t.cz };
+  }
+
+  function drop() {
+    if (state !== 'play' || !cur) return;
+    var top = stack[stack.length - 1];
+    var level = stack.length;
+    var p = curPos();
+    var nb = { cx: p.cx, cz: p.cz, w: cur.w, d: cur.d };
+    var delta = cur.axis === 0 ? p.cx - top.cx : p.cz - top.cz;
+    var size = cur.axis === 0 ? cur.w : cur.d;
+    var overlap = size - Math.abs(delta);
+    var sign = delta >= 0 ? 1 : -1;
+
+    if (overlap <= 0) {
+      pieces.push({ cx: p.cx, cz: p.cz, w: cur.w, d: cur.d, y: level * BH, vy: 0, i: level });
+      cur = null;
+      endGame();
+      return;
+    }
+
+    if (Math.abs(delta) <= PERFECT) {
+      nb.cx = top.cx; nb.cz = top.cz;
+      combo++;
+      if (combo >= 3) {
+        nb.w = Math.min(START, nb.w + 6);
+        nb.d = Math.min(START, nb.d + 6);
+      }
+      rings.push({ b: nb, level: level, t: 0 });
+    } else {
+      combo = 0;
+      var cutC = (cur.axis === 0 ? top.cx : top.cz) + delta / 2 + sign * size / 2;
+      if (cur.axis === 0) {
+        nb.w = overlap; nb.cx = top.cx + delta / 2;
+        pieces.push({ cx: cutC, cz: p.cz, w: Math.abs(delta), d: cur.d, y: level * BH, vy: 0, i: level });
+      } else {
+        nb.d = overlap; nb.cz = top.cz + delta / 2;
+        pieces.push({ cx: p.cx, cz: cutC, w: cur.w, d: Math.abs(delta), y: level * BH, vy: 0, i: level });
+      }
+    }
+
+    stack.push(nb);
+    score++;
+    scoreEl.textContent = score;
+    speed = Math.min(140 + score * 5, 330);
+    camTarget = Math.max(0, (stack.length - 5) * BH);
+    spawn();
+  }
+
+  function endGame() {
+    state = 'over';
+    var isBest = score > best;
+    if (isBest) {
+      best = score;
+      bestEl.textContent = best;
+      try { localStorage.setItem('stack-best', String(best)); } catch (e) {}
+    }
+    titleEl.textContent = 'Score ' + score;
+    subEl.textContent = isBest ? 'New best!' : 'Best ' + best;
+    playBtn.textContent = 'Play again';
+    overlay.hidden = false;
+  }
+
+  function update(dt) {
+    cam += (camTarget - cam) * Math.min(1, dt * 6);
+    bgHue += (hueRaw(stack.length) - bgHue) * Math.min(1, dt * 2);
+    if (state === 'play' && cur) {
+      cur.off += cur.dir * speed * dt;
+      if (cur.off > RANGE) { cur.off = RANGE; cur.dir = -1; }
+      if (cur.off < -RANGE) { cur.off = -RANGE; cur.dir = 1; }
+    }
+    for (var i = pieces.length - 1; i >= 0; i--) {
+      var p = pieces[i];
+      p.vy += 1500 * dt;
+      p.y -= p.vy * dt;
+      if (p.y < -900) pieces.splice(i, 1);
+    }
+    for (var j = rings.length - 1; j >= 0; j--) {
+      rings[j].t += dt * 2.6;
+      if (rings[j].t >= 1) rings.splice(j, 1);
+    }
+  }
+
+  function draw() {
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+    var h = ((bgHue % 360) + 360) % 360;
+    var g = ctx.createLinearGradient(0, 0, 0, VH);
+    g.addColorStop(0, hsl(h, skin.bg[0], skin.bg[1]));
+    g.addColorStop(1, hsl((h + 40) % 360, skin.bg[2], skin.bg[3]));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, VW, VH);
+
+    for (var i = 0; i < stack.length; i++) {
+      var b = stack[i];
+      var y0 = i === 0 ? -3000 : i * BH;
+      box(b.cx, b.cz, b.w, b.d, y0, (i + 1) * BH - 1, i);
+    }
+    for (var r = 0; r < rings.length; r++) {
+      var rt = rings[r].t;
+      // one small, thin ripple that fades quickly
+      var e = 1 - (1 - rt) * (1 - rt);
+      topOutline(rings[r].b, rings[r].level, e * 12, (1 - rt) * 0.6, 1.5, 0);
+    }
+    for (var j = 0; j < pieces.length; j++) {
+      var p = pieces[j];
+      box(p.cx, p.cz, p.w, p.d, p.y, p.y + BH - 1, p.i);
+    }
+    if (cur && state === 'play') {
+      var q = curPos();
+      var lv = stack.length;
+      box(q.cx, q.cz, cur.w, cur.d, lv * BH, (lv + 1) * BH - 1, lv);
+    }
+  }
+
+  function frame(t) {
+    var dt = Math.min(0.05, (t - (lastT || t)) / 1000);
+    lastT = t;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- skins menu ---------- */
+  function swatchBg(sk) {
+    var stops = [], n = 6, base = sk.h == null ? 170 : sk.h;
+    for (var k = 0; k < n; k++) {
+      var i = k * 3;
+      var hh = (((hueRaw(i, sk, base)) % 360) + 360) % 360;
+      var ll = sk.l + sk.lw * Math.sin(i * 0.5) + 8;
+      var c = hsl(hh, sk.s, ll);
+      stops.push(c + ' ' + (k * 100 / n) + '%', c + ' ' + ((k + 1) * 100 / n) + '%');
+    }
+    return 'linear-gradient(90deg,' + stops.join(',') + ')';
+  }
+
+  function buildGrid() {
+    grid.innerHTML = '';
+    SKINS.forEach(function (sk, idx) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cell';
+      b.id = 'skin-' + idx;
+      b.setAttribute('aria-pressed', idx === skinIdx ? 'true' : 'false');
+      var sw = document.createElement('div');
+      sw.className = 'swatch';
+      sw.style.background = swatchBg(sk);
+      var nm = document.createElement('span');
+      nm.textContent = sk.n;
+      b.appendChild(sw);
+      b.appendChild(nm);
+      b.addEventListener('click', function () { chooseSkin(idx); });
+      grid.appendChild(b);
+    });
+  }
+
+  function chooseSkin(idx) {
+    skinIdx = idx;
+    skin = SKINS[idx];
+    try { localStorage.setItem('stack-skin', String(idx)); } catch (e) {}
+    if (skin.h == null) hueBase = Math.floor(Math.random() * 360);
+    skinBtn.textContent = 'Skins \u00b7 ' + skin.n;
+    var cells = grid.children;
+    for (var i = 0; i < cells.length; i++) cells[i].setAttribute('aria-pressed', i === idx ? 'true' : 'false');
+    closePanel();
+  }
+
+  function openPanel() { panel.hidden = false; }
+  function closePanel() { panel.hidden = true; skinBtn.focus(); }
+
+  playBtn.addEventListener('click', function () { reset(); });
+  skinBtn.addEventListener('click', openPanel);
+  closeBtn.addEventListener('click', closePanel);
+  panel.addEventListener('pointerdown', function (e) { if (e.target === panel) closePanel(); });
+
+  window.addEventListener('resize', resize);
+  canvas.addEventListener('pointerdown', function (e) { e.preventDefault(); drop(); });
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Escape' && !panel.hidden) { closePanel(); return; }
+    if (e.code === 'Space' && state === 'play') { e.preventDefault(); drop(); }
+  });
+
+  try {
+    var tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+      if (tg.setHeaderColor) tg.setHeaderColor('#3f9d9b');
+    }
+  } catch (e) {}
+
+  resize();
+  hueBase = 170;
+  bgHue = hueRaw(1);
+  stack = [{ cx: 0, cz: 0, w: START, d: START }];
+  pieces = []; rings = []; cam = 0; camTarget = 0; score = 0; combo = 0; speed = 140; cur = null;
+  state = 'idle';
+  skinBtn.textContent = 'Skins \u00b7 ' + skin.n;
+  buildGrid();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
