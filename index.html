@@ -131,6 +131,10 @@ canvas { display: block; width: 100%; height: 100%; }
 .lock { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
 .cell span { font-size: .8125rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cell .tag { font-style: normal; font-size: .75rem; color: var(--soft); text-align: center; font-variant-numeric: tabular-nums; }
+.langs { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.lang-label { font-weight: 600; opacity: .8; }
+.btn.lang { text-transform: none; letter-spacing: 0; font-size: 1rem; text-align: left; }
+.btn.lang[aria-pressed="true"] { border-color: var(--accent); background: rgba(255, 246, 168, .18); }
 .buy {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
@@ -164,7 +168,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <div class="score" id="score">0</div>
     <div class="side">
       <div class="coins" id="coinsPill" aria-label="Coins"><span class="coin"></span><span id="coins">0</span></div>
-      <div class="best">Best <span id="best">0</span></div>
+      <div class="best"><span data-i18n="best">Best</span> <span id="best">0</span></div>
       <button class="icon-btn" id="muteBtn" type="button" aria-label="Sound on">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
           <path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/>
@@ -176,9 +180,9 @@ canvas { display: block; width: 100%; height: 100%; }
   </div>
   <div class="overlay" id="overlay">
     <div class="menu-tools">
-      <button class="btn ghost" id="rankBtn" type="button">🏆 Reyting</button>
-      <button class="btn ghost" id="settingsBtn" type="button">⚙ Settings</button>
-      <button class="btn ghost" id="missionBtn" type="button">🎯 Random mission</button>
+      <button class="btn ghost" id="rankBtn" type="button" data-i18n="rank">🏆 Reyting</button>
+      <button class="btn ghost" id="settingsBtn" type="button" data-i18n="settingsBtn">⚙ Settings</button>
+      <button class="btn ghost" id="missionBtn" type="button" data-i18n="missionBtn">🎯 Random mission</button>
     </div>
     <h1 id="title">Stack</h1>
     <p id="sub">Tap to drop the block. Land it exactly to keep its size and earn a coin.</p>
@@ -190,9 +194,9 @@ canvas { display: block; width: 100%; height: 100%; }
   <div class="panel" id="panel" hidden>
     <div class="sheet" role="dialog" aria-label="Skin shop">
       <div class="sheet-head">
-        <h2>Skins</h2>
+        <h2 data-i18n="skins">Skins</h2>
         <div class="bal"><span class="coin"></span><span id="balance">0</span></div>
-        <button class="btn ghost small" id="closeBtn" type="button">Close</button>
+        <button class="btn ghost small" id="closeBtn" type="button" data-i18n="close">Close</button>
       </div>
       <div class="grid" id="grid"></div>
       <div class="buy" id="buyBar" hidden>
@@ -203,29 +207,35 @@ canvas { display: block; width: 100%; height: 100%; }
   </div>
 <div class="intro" id="intro">
   <h1>Stack</h1>
-  <button class="btn play" id="introBtn" type="button">Boshlash</button>
+  <button class="btn play" id="introBtn" type="button" data-i18n="start">Boshlash</button>
 </div>
 <div class="panel" id="settingsPanel" hidden>
   <div class="sheet" role="dialog" aria-label="Settings">
-    <div class="sheet-head"><h2>Settings</h2><button class="btn ghost small" id="settingsClose">Yopish</button></div>
+    <div class="sheet-head"><h2 data-i18n="settings">Settings</h2><button class="btn ghost small" id="settingsClose" data-i18n="close">Yopish</button></div>
     <div class="settings-content">
-      <details><summary>How to play</summary><p>Harakatlanayotgan blokni ekranga bosib tushiring. Blokni aniq joylashtirsangiz coin olasiz. Minora ustiga tushmagan blok o‘yinni yakunlaydi.</p></details>
-      <label>Volume <input id="volume" type="range" min="0" max="100" value="70"></label>
-      <label>Vibratsiya <input id="vibration" type="checkbox" checked></label>
+      <details><summary data-i18n="howTitle">How to play</summary><p data-i18n="howText"></p></details>
+      <label><span data-i18n="volume">Volume</span> <input id="volume" type="range" min="0" max="100" value="70"></label>
+      <label><span data-i18n="vibration">Vibratsiya</span> <input id="vibration" type="checkbox" checked></label>
+      <div class="langs">
+        <div class="lang-label" id="langLabel" data-i18n="language">Language</div>
+        <button class="btn ghost lang" type="button" data-lang="en">English</button>
+        <button class="btn ghost lang" type="button" data-lang="ru">Русский</button>
+        <button class="btn ghost lang" type="button" data-lang="uz">O‘zbekcha</button>
+      </div>
     </div>
   </div>
 </div>
 <div class="panel" id="missionPanel" hidden>
   <div class="sheet" role="dialog" aria-label="Random mission">
-    <div class="sheet-head"><h2>🎯 Random mission</h2><button class="btn ghost small" id="missionClose">Yopish</button></div>
+    <div class="sheet-head"><h2 data-i18n="missionTitle">🎯 Random mission</h2><button class="btn ghost small" id="missionClose" data-i18n="close">Yopish</button></div>
     <div class="settings-content"><p id="missionDate"></p><div id="missionList"></div></div>
   </div>
 </div>
 <div class="panel" id="rankPanel" hidden>
   <div class="sheet" role="dialog" aria-label="Global reyting" style="max-height:80%;overflow:auto">
     <div class="sheet-head">
-      <h2>🏆 Global reyting</h2>
-      <button class="btn ghost small" id="rankClose" type="button">Yopish</button>
+      <h2 data-i18n="rankTitle">🏆 Global reyting</h2>
+      <button class="btn ghost small" id="rankClose" type="button" data-i18n="close">Yopish</button>
     </div>
     <p id="rankStatus" role="status"></p>
     <ol id="rankList"></ol>
@@ -265,6 +275,49 @@ canvas { display: block; width: 100%; height: 100%; }
   var buyBar = document.getElementById('buyBar');
   var buyText = document.getElementById('buyText');
   var buyBtn = document.getElementById('buyBtn');
+
+  /* ---------- languages ---------- */
+  var I18N = {
+    en: { best: 'Best', sub: 'Tap to drop the block. Land it exactly to keep its size and earn a coin.', play: 'Play', again: 'Play again',
+      skins: 'Skins', close: 'Close', settings: 'Settings', settingsBtn: '\u2699 Settings', language: 'Language', score: 'Score', newBest: 'New best!',
+      coin1: 'coin', coinN: 'coins', unlock: 'Unlock', need: function (n) { return 'Need ' + n + ' more'; },
+      inUse: 'In use', owned: 'Owned', soundOn: 'Sound on', soundOff: 'Sound off', shop: 'Skin shop', coinsLbl: 'Coins',
+      rank: '\uD83C\uDFC6 Leaderboard', rankTitle: '\uD83C\uDFC6 Global leaderboard', missionBtn: '\uD83C\uDFAF Random mission', missionTitle: '\uD83C\uDFAF Random mission',
+      start: 'Start', howTitle: 'How to play', howText: 'Tap the screen to drop the moving block. Land it exactly to earn a coin. A block that misses the tower ends the game.',
+      volume: 'Volume', vibration: 'Vibration',
+      rankSaveFail: 'Score not saved. Reopen the game from Telegram.', rankLoading: 'Loading...', rankMine: 'Your last saved rank: ', rankTop: 'Top 100',
+      rankEmpty: 'No scores yet.', rankFail: 'Could not load the leaderboard.', missionHint: 'Three new missions every day',
+      m_best: function (n) { return 'Score ' + n + ' in one game'; }, m_coins: function (n) { return 'Collect ' + n + ' coins'; },
+      m_perfect: function (n) { return 'Land ' + n + ' perfect blocks'; }, m_games: function (n) { return 'Finish ' + n + ' games'; } },
+    ru: { best: '\u0420\u0435\u043A\u043E\u0440\u0434', sub: '\u041D\u0430\u0436\u043C\u0438\u0442\u0435, \u0447\u0442\u043E\u0431\u044B \u0443\u0440\u043E\u043D\u0438\u0442\u044C \u0431\u043B\u043E\u043A. \u041F\u043E\u043B\u043E\u0436\u0438\u0442\u0435 \u0435\u0433\u043E \u0442\u043E\u0447\u043D\u043E, \u0447\u0442\u043E\u0431\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0440\u0430\u0437\u043C\u0435\u0440 \u0438 \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043C\u043E\u043D\u0435\u0442\u0443.', play: '\u0418\u0433\u0440\u0430\u0442\u044C', again: '\u0418\u0433\u0440\u0430\u0442\u044C \u0441\u043D\u043E\u0432\u0430',
+      skins: '\u0421\u043A\u0438\u043D\u044B', close: '\u0417\u0430\u043A\u0440\u044B\u0442\u044C', settings: '\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438', settingsBtn: '\u2699 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438', language: '\u042F\u0437\u044B\u043A', score: '\u0421\u0447\u0451\u0442', newBest: '\u041D\u043E\u0432\u044B\u0439 \u0440\u0435\u043A\u043E\u0440\u0434!',
+      coin1: '\u043C\u043E\u043D\u0435\u0442\u0430', coinN: '\u043C\u043E\u043D\u0435\u0442', unlock: '\u041E\u0442\u043A\u0440\u044B\u0442\u044C', need: function (n) { return '\u041D\u0443\u0436\u043D\u043E \u0435\u0449\u0451 ' + n; },
+      inUse: '\u0412\u044B\u0431\u0440\u0430\u043D', owned: '\u041A\u0443\u043F\u043B\u0435\u043D', soundOn: '\u0417\u0432\u0443\u043A \u0432\u043A\u043B\u044E\u0447\u0451\u043D', soundOff: '\u0417\u0432\u0443\u043A \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D', shop: '\u041C\u0430\u0433\u0430\u0437\u0438\u043D \u0441\u043A\u0438\u043D\u043E\u0432', coinsLbl: '\u041C\u043E\u043D\u0435\u0442\u044B',
+      rank: '\uD83C\uDFC6 \u0420\u0435\u0439\u0442\u0438\u043D\u0433', rankTitle: '\uD83C\uDFC6 \u041E\u0431\u0449\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433', missionBtn: '\uD83C\uDFAF \u0421\u043B\u0443\u0447\u0430\u0439\u043D\u0430\u044F \u043C\u0438\u0441\u0441\u0438\u044F', missionTitle: '\uD83C\uDFAF \u0421\u043B\u0443\u0447\u0430\u0439\u043D\u0430\u044F \u043C\u0438\u0441\u0441\u0438\u044F',
+      start: '\u041D\u0430\u0447\u0430\u0442\u044C', howTitle: '\u041A\u0430\u043A \u0438\u0433\u0440\u0430\u0442\u044C', howText: '\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u044D\u043A\u0440\u0430\u043D, \u0447\u0442\u043E\u0431\u044B \u0443\u0440\u043E\u043D\u0438\u0442\u044C \u0434\u0432\u0438\u0436\u0443\u0449\u0438\u0439\u0441\u044F \u0431\u043B\u043E\u043A. \u0422\u043E\u0447\u043D\u043E\u0435 \u043F\u043E\u043F\u0430\u0434\u0430\u043D\u0438\u0435 \u0434\u0430\u0451\u0442 \u043C\u043E\u043D\u0435\u0442\u0443. \u0411\u043B\u043E\u043A, \u043D\u0435 \u043F\u043E\u043F\u0430\u0432\u0448\u0438\u0439 \u043D\u0430 \u0431\u0430\u0448\u043D\u044E, \u0437\u0430\u043A\u0430\u043D\u0447\u0438\u0432\u0430\u0435\u0442 \u0438\u0433\u0440\u0443.',
+      volume: '\u0413\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C', vibration: '\u0412\u0438\u0431\u0440\u0430\u0446\u0438\u044F',
+      rankSaveFail: '\u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0438\u0433\u0440\u0443 \u0437\u0430\u043D\u043E\u0432\u043E \u0447\u0435\u0440\u0435\u0437 Telegram.', rankLoading: '\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430...', rankMine: '\u0412\u0430\u0448\u0435 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0435 \u043C\u0435\u0441\u0442\u043E: ', rankTop: '\u0422\u043E\u043F 100',
+      rankEmpty: '\u041F\u043E\u043A\u0430 \u043D\u0435\u0442 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u043E\u0432.', rankFail: '\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0440\u0435\u0439\u0442\u0438\u043D\u0433.', missionHint: '\u041A\u0430\u0436\u0434\u044B\u0439 \u0434\u0435\u043D\u044C 3 \u043D\u043E\u0432\u044B\u0435 \u043C\u0438\u0441\u0441\u0438\u0438',
+      m_best: function (n) { return '\u041D\u0430\u0431\u0435\u0440\u0438\u0442\u0435 ' + n + ' \u043E\u0447\u043A\u043E\u0432 \u0437\u0430 \u043E\u0434\u043D\u0443 \u0438\u0433\u0440\u0443'; }, m_coins: function (n) { return '\u0421\u043E\u0431\u0435\u0440\u0438\u0442\u0435 ' + n + ' \u043C\u043E\u043D\u0435\u0442'; },
+      m_perfect: function (n) { return '\u0422\u043E\u0447\u043D\u043E \u043F\u043E\u043B\u043E\u0436\u0438\u0442\u0435 \u0431\u043B\u043E\u043A ' + n + ' \u0440\u0430\u0437'; }, m_games: function (n) { return '\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u0435 \u0438\u0433\u0440: ' + n; } },
+    uz: { best: 'Rekord', sub: 'Blokni tushirish uchun bosing. Uni aniq qo\u2018ysangiz, o\u2018lchami saqlanadi va tanga olasiz.', play: 'O\u2018ynash', again: 'Qayta o\u2018ynash',
+      skins: 'Teriler', close: 'Yopish', settings: 'Sozlamalar', settingsBtn: '\u2699 Sozlamalar', language: 'Til', score: 'Hisob', newBest: 'Yangi rekord!',
+      coin1: 'tanga', coinN: 'tanga', unlock: 'Ochish', need: function (n) { return 'Yana ' + n + ' kerak'; },
+      inUse: 'Tanlangan', owned: 'Sotib olingan', soundOn: 'Ovoz yoqilgan', soundOff: 'Ovoz o\u2018chirilgan', shop: 'Teri do\u2018koni', coinsLbl: 'Tangalar',
+      rank: '\uD83C\uDFC6 Reyting', rankTitle: '\uD83C\uDFC6 Global reyting', missionBtn: '\uD83C\uDFAF Tasodifiy missiya', missionTitle: '\uD83C\uDFAF Tasodifiy missiya',
+      start: 'Boshlash', howTitle: 'Qanday o\u2018ynash', howText: 'Harakatlanayotgan blokni ekranga bosib tushiring. Blokni aniq joylashtirsangiz coin olasiz. Minora ustiga tushmagan blok o\u2018yinni yakunlaydi.',
+      volume: 'Ovoz balandligi', vibration: 'Vibratsiya',
+      rankSaveFail: 'Natija saqlanmadi. Telegram orqali qayta oching.', rankLoading: 'Yuklanmoqda...', rankMine: 'Oxirgi saqlangan o\u2018rningiz: ', rankTop: 'Top 100',
+      rankEmpty: 'Hozircha natijalar yo\u2018q.', rankFail: 'Reytingni yuklab bo\u2018lmadi.', missionHint: 'Har kuni 3 ta yangi missiya',
+      m_best: function (n) { return 'Bir o\u2018yinda ' + n + ' ball'; }, m_coins: function (n) { return n + ' coin yig\u2018ing'; },
+      m_perfect: function (n) { return n + ' marta aniq joylashtiring'; }, m_games: function (n) { return n + ' ta o\u2018yinni yakunlang'; } }
+  };
+  var lang = load('stack-lang', null);
+  if (!I18N[lang]) {
+    var nav = ((tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || navigator.language || 'en').slice(0, 2).toLowerCase();
+    lang = I18N[nav] ? nav : 'en';
+  }
+  function T(k) { return I18N[lang][k]; }
 
   var VW = 440, BH = 24, START = 140, RANGE = 115, PERFECT = 5, PRICE = 100;
   var COS = 0.866, SIN = 0.5;
@@ -379,7 +432,7 @@ canvas { display: block; width: 100%; height: 100%; }
   function updateMuteUI() {
     slashEl.hidden = !muted;
     wavesEl.hidden = muted;
-    muteBtn.setAttribute('aria-label', muted ? 'Sound off' : 'Sound on');
+    muteBtn.setAttribute('aria-label', muted ? T('soundOff') : T('soundOn'));
   }
 
   /* ---------- drawing ---------- */
@@ -512,6 +565,13 @@ canvas { display: block; width: 100%; height: 100%; }
     spawn();
   }
 
+  var lastBest = false;
+  function renderOver() {
+    titleEl.textContent = T('score') + ' ' + score;
+    subEl.textContent = (lastBest ? T('newBest') : T('best') + ' ' + best) + (runCoins ? '  \u00b7  +' + runCoins + ' ' + (runCoins === 1 ? T('coin1') : T('coinN')) : '');
+    playBtn.textContent = T('again');
+  }
+
   function endGame() {
     state = 'over';
     missionAdd('games', 1);
@@ -524,9 +584,8 @@ canvas { display: block; width: 100%; height: 100%; }
       bestEl.textContent = best;
       save('stack-best', best);
     }
-    titleEl.textContent = 'Score ' + score;
-    subEl.textContent = (isBest ? 'New best!' : 'Best ' + best) + (runCoins ? '  \u00b7  +' + runCoins + (runCoins === 1 ? ' coin' : ' coins') : '');
-    playBtn.textContent = 'Play again';
+    lastBest = isBest;
+    renderOver();
     updateCoinsUI(false);
     overlay.hidden = false;
   }
@@ -661,13 +720,13 @@ canvas { display: block; width: 100%; height: 100%; }
   function updateBuyBar() {
     if (pending < 0 || isOwned(pending)) { buyBar.hidden = true; return; }
     buyBar.hidden = false;
-    buyText.textContent = SKINS[pending].n + ' \u00b7 ' + PRICE + ' coins';
+    buyText.textContent = SKINS[pending].n + ' \u00b7 ' + PRICE + ' ' + T('coinN');
     if (coins >= PRICE) {
       buyBtn.disabled = false;
-      buyBtn.textContent = 'Unlock';
+      buyBtn.textContent = T('unlock');
     } else {
       buyBtn.disabled = true;
-      buyBtn.textContent = 'Need ' + (PRICE - coins) + ' more';
+      buyBtn.textContent = T('need')(PRICE - coins);
     }
   }
 
@@ -694,8 +753,8 @@ canvas { display: block; width: 100%; height: 100%; }
       nm.textContent = sk.n;
       var tag = document.createElement('em');
       tag.className = 'tag';
-      if (idx === skinIdx) tag.textContent = 'In use';
-      else if (own) tag.textContent = 'Owned';
+      if (idx === skinIdx) tag.textContent = T('inUse');
+      else if (own) tag.textContent = T('owned');
       else tag.innerHTML = '<i class="coin sm"></i>' + PRICE;
       b.appendChild(sw);
       b.appendChild(nm);
@@ -712,7 +771,7 @@ canvas { display: block; width: 100%; height: 100%; }
     skin = SKINS[idx];
     save('stack2-skin', idx);
     if (skin.h == null) hueBase = Math.floor(Math.random() * 360);
-    skinBtn.textContent = 'Skins \u00b7 ' + skin.n;
+    skinBtn.textContent = T('skins') + ' \u00b7 ' + skin.n;
   }
 
   function onCell(idx) {
@@ -770,25 +829,25 @@ canvas { display: block; width: 100%; height: 100%; }
       return r.json();
     }).then(function (data) { myRank = data.rank; }).catch(function () {
       myRank = null;
-      if (!rankPanel.hidden) rankStatus.textContent = 'Natija saqlanmadi. Telegram orqali qayta oching.';
+      if (!rankPanel.hidden) rankStatus.textContent = T('rankSaveFail');
     });
   }
   function openRank() {
     rankPanel.hidden = false;
     rankList.textContent = '';
-    rankStatus.textContent = 'Yuklanmoqda...';
+    rankStatus.textContent = T('rankLoading');
     fetch('/api/leaderboard').then(function (r) {
       if (!r.ok) throw new Error('Unavailable');
       return r.json();
     }).then(function (data) {
-      rankStatus.textContent = myRank ? 'Oxirgi saqlangan o‘rningiz: ' + myRank :
-        (data.players.length ? 'Top 100' : 'Hozircha natijalar yo‘q.');
+      rankStatus.textContent = myRank ? T('rankMine') + myRank :
+        (data.players.length ? T('rankTop') : T('rankEmpty'));
       data.players.forEach(function (p) {
         var li = document.createElement('li');
         li.textContent = p.name + ' — ' + p.score;
         rankList.appendChild(li);
       });
-    }).catch(function () { rankStatus.textContent = 'Reytingni yuklab bo‘lmadi.'; });
+    }).catch(function () { rankStatus.textContent = T('rankFail'); });
   }
   function closeRank() { rankPanel.hidden = true; rankBtn.focus(); }
   rankBtn.addEventListener('click', openRank);
@@ -842,7 +901,7 @@ canvas { display: block; width: 100%; height: 100%; }
   }
   function renderMissions() {
     refreshDaily();
-    document.getElementById('missionDate').textContent = daily.day + ' · Har kuni 3 ta yangi missiya';
+    document.getElementById('missionDate').textContent = daily.day + ' · ' + T('missionHint');
     var list = document.getElementById('missionList');
     list.textContent = '';
     daily.ids.forEach(function(id) {
@@ -851,7 +910,7 @@ canvas { display: block; width: 100%; height: 100%; }
       var value = Math.min(daily.progress[m.key] || 0, m.target);
       var row = document.createElement('div'); row.className = 'mission-row';
       var label = document.createElement('p');
-      label.textContent = (value >= m.target ? '✅ ' : '') + m.text + ' · ' + value + '/' + m.target;
+      label.textContent = (value >= m.target ? '✅ ' : '') + T('m_' + m.key)(m.target) + ' · ' + value + '/' + m.target;
       var bar = document.createElement('progress'); bar.max = m.target; bar.value = value;
       row.appendChild(label); row.appendChild(bar); list.appendChild(row);
     });
@@ -892,6 +951,27 @@ canvas { display: block; width: 100%; height: 100%; }
     }, 1550);
   });
   refreshDaily();
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
+      el.textContent = T(el.getAttribute('data-i18n'));
+    });
+    coinsPill.setAttribute('aria-label', T('coinsLbl'));
+    panel.firstElementChild.setAttribute('aria-label', T('shop'));
+    document.getElementById('settingsPanel').firstElementChild.setAttribute('aria-label', T('settings'));
+    skinBtn.textContent = T('skins') + ' \u00b7 ' + skin.n;
+    if (state === 'over') renderOver();
+    else { playBtn.textContent = T('play'); subEl.textContent = T('sub'); }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-lang') === lang ? 'true' : 'false');
+    });
+    updateMuteUI();
+    if (!panel.hidden) renderGrid();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
+    b.addEventListener('click', function () { lang = b.getAttribute('data-lang'); save('stack-lang', lang); applyLang(); });
+  });
   /* ---------- wiring ---------- */
   playBtn.addEventListener('click', function () { ensureAudio(); reset(); });
   skinBtn.addEventListener('click', openPanel);
@@ -921,8 +1001,7 @@ canvas { display: block; width: 100%; height: 100%; }
   pieces = []; rings = []; floats = []; cam = 0; camTarget = 0; score = 0; runCoins = 0; combo = 0; speed = 140; cur = null;
   state = 'idle';
   bestEl.textContent = best;
-  skinBtn.textContent = 'Skins \u00b7 ' + skin.n;
-  updateMuteUI();
+  applyLang();
   updateCoinsUI(false);
   requestAnimationFrame(frame);
 })();
