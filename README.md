@@ -1,0 +1,50 @@
+# Stack — Telegram bot
+
+Bot o'yinni Telegram ichida (Mini App) ochadi. Uchta fayl kerak:
+
+- `index.html` — o'yinning o'zi
+- `bot.py` — bot
+- `requirements.txt` — kerakli kutubxona
+
+## 1. Bot yaratish
+
+1. Telegram'da **@BotFather** ga yozing.
+2. `/newbot` yuboring, nom va `...bot` bilan tugaydigan username bering.
+3. U sizga **token** beradi. Uni hech kimga bermang.
+
+## 2. O'yinni internetga qo'yish
+
+Telegram Mini App faqat **HTTPS** manzilni ochadi, shuning uchun `index.html` ni biror joyga joylash kerak. Eng oson bepul yo'llar:
+
+- **Netlify Drop**: app.netlify.com/drop sahifasiga `index.html` ni tashlang, manzil beradi.
+- **GitHub Pages**: yangi repo oching, `index.html` ni yuklang, Settings, Pages bo'limida yoqing.
+- **Cloudflare Pages** ham mos keladi.
+
+Oxirida `https://sizning-manzil.netlify.app/` kabi manzil chiqadi.
+
+## 3. Botni ishga tushirish
+
+```bash
+pip install -r requirements.txt
+
+# Linux / macOS
+export BOT_TOKEN="BotFather bergan token"
+export GAME_URL="https://sizning-manzil.netlify.app/"
+python bot.py
+
+# Windows (PowerShell)
+$env:BOT_TOKEN="BotFather bergan token"
+$env:GAME_URL="https://sizning-manzil.netlify.app/"
+python bot.py
+```
+
+Botga `/start` yozing, "O'ynash" tugmasini bosing, o'yin Telegram ichida ochiladi.
+
+## 4. Doim ishlab turishi uchun
+
+`python bot.py` yopilsa bot ham to'xtaydi. Doim ishlashi uchun uni serverga qo'ying: Railway, Render, Fly.io yoki oddiy VPS. Muhit o'zgaruvchilari (`BOT_TOKEN`, `GAME_URL`) o'sha xizmat sozlamalarida kiritiladi.
+
+## Eslatma
+
+- O'yinning eng yaxshi natijasi va tanlangan skin har bir foydalanuvchining telefonida saqlanadi. Umumiy reyting (leaderboard) hozircha yo'q, uni qo'shish uchun bot yoki server tomonida ma'lumotlar bazasi kerak bo'ladi.
+# stack-game[README.md](https://github.com/user-attachments/files/36641892/README.md)
