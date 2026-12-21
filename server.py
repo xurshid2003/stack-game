@@ -324,6 +324,30 @@ async def catch_store(request):
         raise web.HTTPBadRequest(text="Invalid store request")
 
 
+async def alien_game(request):
+    return web.FileResponse(ROOT / "alien.html")
+
+
+async def alien_score(request):
+    try:
+        body = await request.json()
+        uid, name = telegram_user(body.get("initData", ""))
+        score = body.get("score")
+        if type(score) is not int or not 0 <= score <= 1000000000:
+            raise ValueError("Invalid score")
+    except (ValueError, TypeError, AttributeError):
+        raise web.HTTPBadRequest(text="Invalid score request")
+    with closing(sqlite3.connect(DB)) as db, db:
+        db.execute("INSERT INTO alien_scores VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET name=excluded.name, score=MAX(alien_scores.score, excluded.score)", (uid, name, score))
+    return web.json_response({"ok": True})
+
+
+async def alien_ranking(request):
+    with closing(sqlite3.connect(DB)) as db, db:
+        rows = db.execute("SELECT name, score FROM alien_scores ORDER BY score DESC, user_id ASC LIMIT 100").fetchall()
+    return web.json_response({"players": [{"name": n, "score": v} for n, v in rows]})
+
+
 def make_app():
     initialize()
     with closing(sqlite3.connect(DB)) as db, db:
@@ -331,11 +355,12 @@ def make_app():
         db.execute("CREATE TABLE IF NOT EXISTS catch_wallet_events (user_id INTEGER NOT NULL, event_id TEXT NOT NULL, PRIMARY KEY(user_id, event_id))")
         db.execute("CREATE TABLE IF NOT EXISTS catch_skins (user_id INTEGER PRIMARY KEY, ball INTEGER NOT NULL, road INTEGER NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS catch_scores (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, score INTEGER NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS alien_scores (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, score INTEGER NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS tile_scores (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, score INTEGER NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS profiles (user_id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS profile_events (user_id INTEGER NOT NULL, event_id TEXT NOT NULL, PRIMARY KEY(user_id, event_id))")
     app = web.Application(client_max_size=32768)
-    app.add_routes([web.get("/", index), web.get("/stack", stack_game), web.get("/2048", tile_game), web.get("/catchup", catch_game),
+    app.add_routes([web.get("/", index), web.get("/stack", stack_game), web.get("/2048", tile_game), web.get("/catchup", catch_game), web.get("/alien", alien_game), web.post("/api/alien/score", alien_score), web.get("/api/alien/leaderboard", alien_ranking),
                     web.post("/api/catchup/store", catch_store), web.post("/api/catchup/skins", catch_skins), web.post("/api/catchup/score", catch_score), web.get("/api/catchup/leaderboard", catch_ranking),
                     web.post("/api/2048/score", tile_score), web.get("/api/2048/leaderboard", tile_ranking), web.post("/api/score", submit), web.get("/api/leaderboard", ranking), web.post("/api/profile", profile_sync)])
     return app

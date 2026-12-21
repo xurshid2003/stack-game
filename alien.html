@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Fox Alien · Fox Game</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101b29;color:#edfaff;font-family:system-ui,sans-serif}
+main{position:relative;width:min(760px,100%);height:100%;margin:auto;overflow:hidden;background:#142537}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+button,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none}
+.hud{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none;gap:8px}
+.chip,button{border:1px solid #89bbcd55;background:#172e40e8;border-radius:12px;padding:9px 12px;font-weight:700}
+.hud a,.hud button{pointer-events:auto}.stats{text-align:center;font-size:12px;color:#c1dce7}.stats strong{display:block;font-size:23px;color:white}
+.health{height:6px;width:85px;background:#25384a;border-radius:8px;overflow:hidden;margin-top:6px}.health i{display:block;height:100%;background:#71dfbf;transition:width .15s}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#0a162a66;padding:20px}
+[hidden]{display:none!important}.panel{width:min(345px,100%);padding:24px;border:1px solid #a8d7e85c;background:#172d40f5;border-radius:22px;box-shadow:0 15px 55px #07121f77;text-align:center}
+.eyebrow{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#80d8d1;font-weight:750}
+h1{margin:8px 0;font-size:clamp(34px,9vw,54px);letter-spacing:-.06em}p{font-size:14px;line-height:1.5;color:#c0d5e2;margin:10px 0 16px}
+.panel button,.panel a{display:block;width:100%;margin-top:8px}.primary{background:#b3f1d7;color:#173d39;border-color:transparent}
+.controls{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:20px;right:20px;display:flex;justify-content:space-between;pointer-events:none;color:#e1f7ff88;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.stick{width:76px;height:76px;border:1px solid #c5e9ff44;border-radius:50%;display:grid;place-items:center;background:#152c4144}.stick i{width:24px;height:24px;border-radius:50%;background:#b6dce977}
+@media(pointer:fine){.controls{display:none}}
+</style>
+</head>
+<body><main>
+<canvas id="game" aria-label="Fox Alien arcade game"></canvas>
+<div class="hud"><a class="chip" href="/">← Games</a><div class="stats"><strong id="score">0</strong><span id="wave">Wave 1</span><div class="health"><i id="hp"></i></div></div><button id="pause">Ⅱ</button></div>
+<div id="controls" class="controls" hidden><div><div class="stick"><i></i></div>Move</div><div><div class="stick"><i></i></div>Pulse</div></div>
+<div id="menu" class="overlay"><section class="panel"><div class="eyebrow">Fox Game · Arcade</div><h1 id="heading">Fox Alien</h1><p id="message">Explore the station and survive the alien waves. Drag left to move and hold right to aim. Tapping right automatically targets a nearby alien.</p><button id="play" class="primary">Play</button><button id="rank">Rankings</button></section></div>
+<div id="rankPanel" class="overlay" hidden><section class="panel"><div class="eyebrow">Global</div><h1>Rankings</h1><div id="rows"></div><button id="closeRank">Close</button></section></div>
+</main>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d');
+const tg=window.Telegram?.WebApp;try{tg?.ready();tg?.expand();}catch(e){}
+let W=1,H=1,dpr=1,mode='menu',last=0,clock=0,score=0,wave=1,health=100,shots=[],enemies=[],sparks=[],drops=[],keys={},pointers=new Map(),mouse=null,fire=false,aim=0,cool=0,spawnTimer=0,flash=0;
+const WORLD=1200,T=60,tiles=20;
+const walls=[];
+for(let i=0;i<tiles;i++){walls.push([i,0],[i,19],[0,i],[19,i]);}
+for(const [x,y,w,h] of [[3,3,3,1],[12,3,4,1],[7,6,1,3],[3,10,3,1],[12,9,4,1],[4,15,4,1],[11,14,1,3],[15,14,2,2]]){
+ for(let a=0;a<w;a++)for(let b=0;b<h;b++)walls.push([x+a,y+b]);
+}
+const solid=new Set(walls.map(([x,y])=>x+','+y));
+const hero={x:9.5*T,y:11.5*T};
+function resize(){const r=canvas.getBoundingClientRect();W=r.width;H=r.height;dpr=Math.min(2,devicePixelRatio||1);canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);}
+addEventListener('resize',resize);resize();
+function blocked(x,y,r){
+ for(const [dx,dy] of [[-r,-r],[r,-r],[-r,r],[r,r],[0,0]]){
+  if(solid.has(Math.floor((x+dx)/T)+','+Math.floor((y+dy)/T)))return true;
+ }return x<0||y<0||x>WORLD||y>WORLD;
+}
+function move(o,dx,dy,r){if(!blocked(o.x+dx,o.y,r))o.x+=dx;if(!blocked(o.x,o.y+dy,r))o.y+=dy;}
+function burst(x,y,c,n=12){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=35+Math.random()*120;sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.28+Math.random()*.4,c});}}
+function spawnWave(){
+ enemies=[];shots=[];spawnTimer=.8;
+ const spots=[[12,10],[8,12],[2,2],[17,2],[2,17],[17,17],[10,3],[17,10],[2,7],[14,17]];
+ for(let i=0;i<Math.min(24,4+wave*2);i++){
+  const [tx,ty]=spots[i%spots.length];
+  let x=(tx+.5)*T,y=(ty+.5)*T;
+  for(let tries=0;tries<15&&(blocked(x,y,16)||Math.hypot(x-hero.x,y-hero.y)<150);tries++){x=(1.5+Math.random()*17)*T;y=(1.5+Math.random()*17)*T;}
+  enemies.push({x,y,hp:2+Math.floor(wave/3),a:0,phase:Math.random()*6,speed:55+Math.min(45,wave*3),delay:i*.16});
+ }
+ flash=1.5;
+}
+function start(){hero.x=9.5*T;hero.y=11.5*T;health=100;score=0;wave=1;shots=[];sparks=[];drops=[];aim=0;cool=0;mode='play';$('menu').hidden=true;$('controls').hidden=false;spawnWave();last=0;}
+function showMenu(title,msg,label){$('heading').textContent=title;$('message').textContent=msg;$('play').textContent=label;$('menu').hidden=false;$('controls').hidden=true;}
+function pause(){if(mode==='play'){mode='pause';fire=false;pointers.clear();showMenu('Paused','Your run is paused.','Resume');}else if(mode==='pause'){mode='play';$('menu').hidden=true;$('controls').hidden=false;last=0;}}
+function end(){mode='over';fire=false;pointers.clear();showMenu('Run ended','Score '+score+' · Wave '+wave,'Play again');submit();}
+async function submit(){if(!tg?.initData)return;try{await fetch('/api/alien/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tg.initData,score})});}catch(e){}}
+function visible(a,b){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.ceil(d/18);for(let i=1;i<n;i++)if(blocked(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,3))return false;return true;}
+function nearest(){let best=null,dist=Infinity;for(const e of enemies){const d=Math.hypot(e.x-hero.x,e.y-hero.y);if(d<dist&&visible(hero,e)){best=e;dist=d;}}return best;}
+function pulse(a){shots.push({x:hero.x+Math.cos(a)*23,y:hero.y+Math.sin(a)*23,vx:Math.cos(a)*590,vy:Math.sin(a)*590,life:1});cool=.16;}
+function update(dt){
+ clock+=dt;flash=Math.max(0,flash-dt);cool=Math.max(0,cool-dt);
+ let dx=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),dy=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0),shoot=fire||keys[' '],manual=false;
+ for(const p of pointers.values()){
+  const vx=p.x-p.sx,vy=p.y-p.sy,len=Math.hypot(vx,vy);
+  if(p.side==='move'&&len>5){dx+=vx/Math.max(45,len);dy+=vy/Math.max(45,len);}
+  if(p.side==='aim'){shoot=true;if(len>12){aim=Math.atan2(vy,vx);manual=true;}}
+ }
+ const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len;}
+ move(hero,dx*205*dt,dy*205*dt,16);
+ if(mouse){aim=Math.atan2(mouse.y-hero.y,mouse.x-hero.x);manual=true;}
+ if(shoot&&!manual){const e=nearest();if(e)aim=Math.atan2(e.y-hero.y,e.x-hero.x);}
+ if(shoot&&cool<=0)pulse(aim);
+ for(const b of shots){
+  b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
+  if(blocked(b.x,b.y,4)){b.life=0;burst(b.x,b.y,'#8ce7e4',4);continue;}
+  for(const e of enemies){if(e.hp>0&&Math.hypot(b.x-e.x,b.y-e.y)<21){e.hp--;b.life=0;burst(b.x,b.y,'#8ce7e4',6);
+   if(e.hp<=0){score+=100;burst(e.x,e.y,'#a5e985');if(Math.random()<.25)drops.push({x:e.x,y:e.y});}break;}}
+ }
+ shots=shots.filter(b=>b.life>0);enemies=enemies.filter(e=>e.hp>0);
+ for(const e of enemies){
+  if(e.delay>0){e.delay-=dt;continue;}
+  const vx=hero.x-e.x,vy=hero.y-e.y,d=Math.hypot(vx,vy)||1;e.a=Math.atan2(vy,vx);
+  if(d>27){
+   let mx=vx/d,my=vy/d;
+   if(blocked(e.x+mx*28,e.y+my*28,15)){const side=Math.sin(clock*.8+e.phase)>0?1:-1;[mx,my]=[-my*side,mx*side];}
+   move(e,mx*e.speed*dt,my*e.speed*dt,15);
+  }
+  if(d<31){health-=18*dt;if(health<=0){health=0;end();return;}}
+ }
+ drops=drops.filter(d=>{if(Math.hypot(d.x-hero.x,d.y-hero.y)<28){health=Math.min(100,health+25);score+=25;burst(d.x,d.y,'#71dfbf');return false;}return true;});
+ for(const p of sparks){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}
+ sparks=sparks.filter(p=>p.life>0);
+ if(!enemies.length){wave++;score+=250;spawnWave();}
+}
+function circle(x,y,r,c){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h);}
+function draw(){
+ ctx.setTransform(dpr,0,0,dpr,0,0);rect(0,0,W,H,'#101b29');
+ const scale=Math.max(W/780,H/780),cx=Math.max(W/(2*scale),Math.min(WORLD-W/(2*scale),hero.x)),cy=Math.max(H/(2*scale),Math.min(WORLD-H/(2*scale),hero.y));
+ const ox=W/2-cx*scale,oy=H/2-cy*scale;
+ ctx.translate(ox,oy);ctx.scale(scale,scale);rect(0,0,WORLD,WORLD,'#263b4b');
+ for(let x=0;x<tiles;x++)for(let y=0;y<tiles;y++){
+  rect(x*T+1,y*T+1,T-2,T-2,(x+y)%2?'#293f4f':'#2d4353');
+  if((x*7+y*11)%9===0){rect(x*T+10,y*T+10,15,3,'#496174');rect(x*T+10,y*T+16,15,2,'#41596a');
+   rect(x*T+42,y*T+42,5,5,'#405768');}
+ }
+ for(const [x,y] of walls){
+  rect(x*T+3,y*T+5,T,T,'#142535');rect(x*T,y*T,T,T,'#456378');
+  rect(x*T+3,y*T+3,T-6,T-12,'#58768a');rect(x*T+5,y*T+5,T-10,3,'#7794a5');
+  rect(x*T+7,y*T+T-10,T-14,5,'#344e62');
+ }
+ for(const d of drops){circle(d.x,d.y,13,'#1c514b');rect(d.x-8,d.y-3,16,6,'#9aebc9');rect(d.x-3,d.y-8,6,16,'#9aebc9');}
+ for(const e of enemies){
+  ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.a);circle(2,5,19,'#15273599');
+  for(let i=-1;i<=1;i++){const wig=Math.sin(clock*7+e.phase+i)*3;rect(-14+i*9,-19+wig,5,12,'#779657');rect(-14+i*9,8-wig,5,12,'#779657');}
+  circle(-3,0,16,'#729955');circle(5,0,12,'#a0c46e');circle(12,-5,3,'#e4ffab');circle(12,5,3,'#e4ffab');ctx.restore();
+ }
+ for(const b of shots){ctx.strokeStyle='#64d9e6';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(b.x-b.vx*.018,b.y-b.vy*.018);ctx.lineTo(b.x,b.y);ctx.stroke();circle(b.x,b.y,4,'#e6ffff');}
+ ctx.save();ctx.translate(hero.x,hero.y);ctx.rotate(aim);circle(2,5,21,'#102432aa');
+ const step=mode==='play'&&Object.values(keys).some(Boolean)?Math.sin(clock*15)*4:0;
+ rect(-17,-12,12,8,'#253e54');rect(-17,-3,12,8,'#253e54');
+ rect(-17+step,-12,8,8,'#7998ae');rect(-17-step,-3,8,8,'#7998ae');
+ circle(-2,0,14,'#3f7392');circle(-5,-13,7,'#81adbf');circle(-5,13,7,'#81adbf');
+ circle(2,0,11,'#b3d3df');circle(6,0,7,'#355b72');
+ rect(8,-5,5,10,'#75e5d2');ctx.restore();
+ for(const p of sparks){ctx.globalAlpha=Math.min(1,p.life*3);circle(p.x,p.y,3,p.c);}ctx.globalAlpha=1;
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ if(flash>0&&mode==='play'){ctx.fillStyle='#e1fbff';ctx.textAlign='center';ctx.font='bold 20px system-ui';ctx.fillText('Wave '+wave,W/2,H*.25);}
+ $('score').textContent=score;$('wave').textContent='Wave '+wave;$('hp').style.width=health+'%';
+}
+function worldPoint(e){const r=canvas.getBoundingClientRect(),scale=Math.max(W/780,H/780),cx=Math.max(W/(2*scale),Math.min(WORLD-W/(2*scale),hero.x)),cy=Math.max(H/(2*scale),Math.min(WORLD-H/(2*scale),hero.y));return {x:(e.clientX-r.left-W/2)/scale+cx,y:(e.clientY-r.top-H/2)/scale+cy};}
+canvas.addEventListener('pointerdown',e=>{if(mode!=='play')return;canvas.setPointerCapture(e.pointerId);
+ if(e.pointerType==='mouse'){mouse=worldPoint(e);fire=true;return;}
+ const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ pointers.set(e.pointerId,{sx:x,sy:y,x,y,side:x<W/2?'move':'aim'});
+});
+canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){mouse=worldPoint(e);return;}const p=pointers.get(e.pointerId);if(p){const r=canvas.getBoundingClientRect();p.x=e.clientX-r.left;p.y=e.clientY-r.top;}});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{pointers.delete(e.pointerId);if(e.pointerType==='mouse')fire=false;});
+addEventListener('keydown',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=true;if(mode==='play'&&[' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();if(k==='Escape')pause();});
+addEventListener('keyup',e=>{keys[e.key.length===1?e.key.toLowerCase():e.key]=false;});
+addEventListener('blur',()=>{keys={};fire=false;pointers.clear();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')pause();});
+$('pause').onclick=pause;$('play').onclick=()=>mode==='pause'?pause():start();
+$('rank').onclick=async()=>{if(mode==='play')pause();$('rankPanel').hidden=false;$('rows').textContent='Loading…';
+ try{const r=await fetch('/api/alien/leaderboard');if(!r.ok)throw Error();const data=await r.json();$('rows').textContent='';if(!data.players.length)$('rows').textContent='No scores yet.';
+ data.players.forEach((p,i)=>{const row=document.createElement('p');row.textContent=(i+1)+'. '+p.name+' · '+p.score;$('rows').appendChild(row);});
+ }catch(e){$('rows').textContent='Could not load rankings.';}};
+$('closeRank').onclick=()=>{$('rankPanel').hidden=true;};
+function loop(t){const dt=last?Math.min(.04,(t-last)/1000):0;last=t;if(mode==='play')update(dt);draw();requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+})();
+</script></body></html>
