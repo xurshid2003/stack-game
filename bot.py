@@ -34,11 +34,11 @@ def play_keyboard() -> InlineKeyboardMarkup:
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    name = update.effective_user.first_name if update.effective_user else "do'st"
+    name = update.effective_user.first_name if update.effective_user else "friend"
     await update.message.reply_text(
-        f"Salom, {name}!\n\n"
-        "Stack: bloklarni bir-birining ustiga aniq qo'yib, eng baland minorani quring.\n"
-        "Boshlash uchun pastdagi tugmani bosing.",
+        f"Hello, {name}!\n\n"
+        "Stack: Place the blocks precisely on top of each other and build the tallest tower.\n"
+        "Tap the button below to start.",
         reply_markup=play_keyboard(),
     )
 

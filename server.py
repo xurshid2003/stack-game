@@ -71,10 +71,117 @@ async def ranking(request):
     return web.json_response({"players": [{"name": n, "score": s} for n, s in rows]})
 
 
+import datetime
+import json
+import random
+
+MISSION_TARGETS = {"best": [10, 25, 50], "coins": [5, 15], "perfect": [5, 20], "games": [3, 5]}
+
+
+def today():
+    return datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+
+
+def daily_state(old=None):
+    day = today()
+    if isinstance(old, dict) and old.get("day") == day:
+        return old
+    rng = random.Random(day)
+    keys = rng.sample(list(MISSION_TARGETS), 3)
+    missions = []
+    for key in keys:
+        target = rng.choice(MISSION_TARGETS[key])
+        hard = target >= {"best": 25, "coins": 15, "perfect": 20, "games": 5}[key]
+        missions.append({"key": key, "target": target, "reward": 20 if hard else 10})
+    return {"day": day, "missions": missions, "progress": dict.fromkeys(MISSION_TARGETS, 0), "paid": []}
+
+
+def new_profile(legacy):
+    legacy = legacy if isinstance(legacy, dict) else {}
+    def number(key, limit):
+        v = legacy.get(key, 0)
+        return min(limit, max(0, v)) if type(v) is int else 0
+    owned = legacy.get("owned", [])
+    owned = sorted({0} | {i for i in owned if type(i) is int and 0 <= i <= 20}) if isinstance(owned, list) else [0]
+    skin = number("skin", 20)
+    return {"coins": number("coins", 1000000), "best": number("best", 10000),
+            "owned": owned, "skin": skin if skin in owned else 0, "daily": daily_state()}
+
+
+def apply_event(p, event):
+    d = p["daily"] = daily_state(p.get("daily"))
+    progress = d["progress"]
+    kind = event.get("kind")
+    if kind == "place":
+        score = event.get("score")
+        if type(score) is not int or not 1 <= score <= 10000:
+            raise ValueError("Invalid score")
+        p["best"] = max(p["best"], score)
+        progress["best"] = max(progress["best"], score)
+        if event.get("perfect") is True:
+            p["coins"] += 1
+            progress["coins"] += 1
+            progress["perfect"] += 1
+    elif kind == "game":
+        progress["games"] += 1
+    elif kind == "buy":
+        i = event.get("skin")
+        if type(i) is not int or not 1 <= i <= 20:
+            raise ValueError("Invalid skin")
+        if i not in p["owned"]:
+            if p["coins"] < 100:
+                raise ValueError("Not enough coins")
+            p["coins"] -= 100
+            p["owned"].append(i)
+    elif kind == "equip":
+        i = event.get("skin")
+        if type(i) is not int or i not in p["owned"]:
+            raise ValueError("Skin not owned")
+        p["skin"] = i
+    else:
+        raise ValueError("Invalid event")
+    for m in d["missions"]:
+        if m["key"] not in d["paid"] and progress[m["key"]] >= m["target"]:
+            p["coins"] += m["reward"]
+            d["paid"].append(m["key"])
+
+
+async def profile_sync(request):
+    try:
+        body = await request.json()
+        uid, name = telegram_user(body.get("initData", ""))
+        events = body.get("events", [])
+        if not isinstance(events, list) or len(events) > 100:
+            raise ValueError("Invalid events")
+        with sqlite3.connect(DB) as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT data FROM profiles WHERE user_id=?", (uid,)).fetchone()
+            p = json.loads(row[0]) if row else new_profile(body.get("legacy"))
+            old = db.execute("SELECT score FROM scores WHERE user_id=?", (uid,)).fetchone()
+            if old:
+                p["best"] = max(p["best"], old[0])
+            p["daily"] = daily_state(p.get("daily"))
+            for event in events:
+                eid = event.get("id")
+                if not isinstance(eid, str) or not 1 <= len(eid) <= 80:
+                    raise ValueError("Invalid event ID")
+                if db.execute("SELECT 1 FROM profile_events WHERE user_id=? AND event_id=?", (uid, eid)).fetchone():
+                    continue
+                apply_event(p, event)
+                db.execute("INSERT INTO profile_events VALUES (?, ?)", (uid, eid))
+            db.execute("INSERT INTO profiles VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data", (uid, json.dumps(p)))
+            db.execute("INSERT INTO scores VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET name=excluded.name, score=MAX(scores.score, excluded.score)", (uid, name, p["best"]))
+        return web.json_response({"profile": p})
+    except (ValueError, TypeError, AttributeError):
+        raise web.HTTPBadRequest(text="Invalid profile request")
+
 def make_app():
     initialize()
+    with sqlite3.connect(DB) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS profiles (user_id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS profile_events (user_id INTEGER NOT NULL, event_id TEXT NOT NULL, PRIMARY KEY(user_id, event_id))")
     app = web.Application(client_max_size=32768)
-    app.add_routes([web.get("/", index), web.post("/api/score", submit), web.get("/api/leaderboard", ranking)])
+    app.add_routes([web.get("/", index), web.post("/api/score", submit), web.get("/api/leaderboard", ranking), web.post("/api/profile", profile_sync)])
     return app
 
 

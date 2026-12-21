@@ -157,6 +157,8 @@ canvas { display: block; width: 100%; height: 100%; }
 .mission-row { padding:12px 0; border-bottom:1px solid var(--line); }
 .mission-row progress { width:100%; accent-color:#fff6a8; }
 @media(max-height:540px) { .menu-tools { top:75px; } .overlay { padding-top:24%; } }
+.menu-tools .btn { border-radius:12px; background:linear-gradient(145deg,rgba(255,255,255,.19),rgba(255,255,255,.07)); box-shadow:0 3px 10px rgba(0,0,0,.12); font-weight:600; letter-spacing:.02em; text-transform:none; }
+  .menu-tools { gap:8px; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap">
 
@@ -169,7 +171,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <div class="side">
       <div class="coins" id="coinsPill" aria-label="Coins"><span class="coin"></span><span id="coins">0</span></div>
       <div class="best"><span data-i18n="best">Best</span> <span id="best">0</span></div>
-      <button class="icon-btn" id="muteBtn" type="button" aria-label="Sound on">
+      <button class="icon-btn" id="muteBtn" hidden type="button" aria-label="Sound on">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
           <path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/>
           <path id="waves" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/>
@@ -180,9 +182,9 @@ canvas { display: block; width: 100%; height: 100%; }
   </div>
   <div class="overlay" id="overlay">
     <div class="menu-tools">
-      <button class="btn ghost" id="rankBtn" type="button" data-i18n="rank">🏆 Reyting</button>
-      <button class="btn ghost" id="settingsBtn" type="button" data-i18n="settingsBtn">⚙ Settings</button>
-      <button class="btn ghost" id="missionBtn" type="button" data-i18n="missionBtn">🎯 Random mission</button>
+      <button class="btn ghost" id="rankBtn" type="button" data-i18n="rank">Reyting</button>
+      <button class="btn ghost" id="settingsBtn" type="button" data-i18n="settingsBtn">Settings</button>
+      <button class="btn ghost" id="missionBtn" type="button" data-i18n="missionBtn">Random mission</button>
     </div>
     <h1 id="title">Stack</h1>
     <p id="sub">Tap to drop the block. Land it exactly to keep its size and earn a coin.</p>
@@ -207,6 +209,7 @@ canvas { display: block; width: 100%; height: 100%; }
   </div>
 <div class="intro" id="intro">
   <h1>Stack</h1>
+  <p id="syncStatus" role="status"></p>
   <button class="btn play" id="introBtn" type="button" data-i18n="start">Boshlash</button>
 </div>
 <div class="panel" id="settingsPanel" hidden>
@@ -227,14 +230,14 @@ canvas { display: block; width: 100%; height: 100%; }
 </div>
 <div class="panel" id="missionPanel" hidden>
   <div class="sheet" role="dialog" aria-label="Random mission">
-    <div class="sheet-head"><h2 data-i18n="missionTitle">🎯 Random mission</h2><button class="btn ghost small" id="missionClose" data-i18n="close">Yopish</button></div>
+    <div class="sheet-head"><h2 data-i18n="missionTitle">Random mission</h2><button class="btn ghost small" id="missionClose" data-i18n="close">Yopish</button></div>
     <div class="settings-content"><p id="missionDate"></p><div id="missionList"></div></div>
   </div>
 </div>
 <div class="panel" id="rankPanel" hidden>
   <div class="sheet" role="dialog" aria-label="Global reyting" style="max-height:80%;overflow:auto">
     <div class="sheet-head">
-      <h2 data-i18n="rankTitle">🏆 Global reyting</h2>
+      <h2 data-i18n="rankTitle">Global reyting</h2>
       <button class="btn ghost small" id="rankClose" type="button" data-i18n="close">Yopish</button>
     </div>
     <p id="rankStatus" role="status"></p>
@@ -279,10 +282,10 @@ canvas { display: block; width: 100%; height: 100%; }
   /* ---------- languages ---------- */
   var I18N = {
     en: { best: 'Best', sub: 'Tap to drop the block. Land it exactly to keep its size and earn a coin.', play: 'Play', again: 'Play again',
-      skins: 'Skins', close: 'Close', settings: 'Settings', settingsBtn: '\u2699 Settings', language: 'Language', score: 'Score', newBest: 'New best!',
+      skins: 'Skins', close: 'Close', settings: 'Settings', settingsBtn: 'Settings', language: 'Language', score: 'Score', newBest: 'New best!',
       coin1: 'coin', coinN: 'coins', unlock: 'Unlock', need: function (n) { return 'Need ' + n + ' more'; },
       inUse: 'In use', owned: 'Owned', soundOn: 'Sound on', soundOff: 'Sound off', shop: 'Skin shop', coinsLbl: 'Coins',
-      rank: '\uD83C\uDFC6 Leaderboard', rankTitle: '\uD83C\uDFC6 Global leaderboard', missionBtn: '\uD83C\uDFAF Random mission', missionTitle: '\uD83C\uDFAF Random mission',
+      rank: 'Leaderboard', rankTitle: 'Global leaderboard', missionBtn: 'Random mission', missionTitle: 'Random mission',
       start: 'Start', howTitle: 'How to play', howText: 'Tap the screen to drop the moving block. Land it exactly to earn a coin. A block that misses the tower ends the game.',
       volume: 'Volume', vibration: 'Vibration',
       rankSaveFail: 'Score not saved. Reopen the game from Telegram.', rankLoading: 'Loading...', rankMine: 'Your last saved rank: ', rankTop: 'Top 100',
@@ -290,10 +293,10 @@ canvas { display: block; width: 100%; height: 100%; }
       m_best: function (n) { return 'Score ' + n + ' in one game'; }, m_coins: function (n) { return 'Collect ' + n + ' coins'; },
       m_perfect: function (n) { return 'Land ' + n + ' perfect blocks'; }, m_games: function (n) { return 'Finish ' + n + ' games'; } },
     ru: { best: '\u0420\u0435\u043A\u043E\u0440\u0434', sub: '\u041D\u0430\u0436\u043C\u0438\u0442\u0435, \u0447\u0442\u043E\u0431\u044B \u0443\u0440\u043E\u043D\u0438\u0442\u044C \u0431\u043B\u043E\u043A. \u041F\u043E\u043B\u043E\u0436\u0438\u0442\u0435 \u0435\u0433\u043E \u0442\u043E\u0447\u043D\u043E, \u0447\u0442\u043E\u0431\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0440\u0430\u0437\u043C\u0435\u0440 \u0438 \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043C\u043E\u043D\u0435\u0442\u0443.', play: '\u0418\u0433\u0440\u0430\u0442\u044C', again: '\u0418\u0433\u0440\u0430\u0442\u044C \u0441\u043D\u043E\u0432\u0430',
-      skins: '\u0421\u043A\u0438\u043D\u044B', close: '\u0417\u0430\u043A\u0440\u044B\u0442\u044C', settings: '\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438', settingsBtn: '\u2699 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438', language: '\u042F\u0437\u044B\u043A', score: '\u0421\u0447\u0451\u0442', newBest: '\u041D\u043E\u0432\u044B\u0439 \u0440\u0435\u043A\u043E\u0440\u0434!',
+      skins: '\u0421\u043A\u0438\u043D\u044B', close: '\u0417\u0430\u043A\u0440\u044B\u0442\u044C', settings: '\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438', settingsBtn: '\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438', language: '\u042F\u0437\u044B\u043A', score: '\u0421\u0447\u0451\u0442', newBest: '\u041D\u043E\u0432\u044B\u0439 \u0440\u0435\u043A\u043E\u0440\u0434!',
       coin1: '\u043C\u043E\u043D\u0435\u0442\u0430', coinN: '\u043C\u043E\u043D\u0435\u0442', unlock: '\u041E\u0442\u043A\u0440\u044B\u0442\u044C', need: function (n) { return '\u041D\u0443\u0436\u043D\u043E \u0435\u0449\u0451 ' + n; },
       inUse: '\u0412\u044B\u0431\u0440\u0430\u043D', owned: '\u041A\u0443\u043F\u043B\u0435\u043D', soundOn: '\u0417\u0432\u0443\u043A \u0432\u043A\u043B\u044E\u0447\u0451\u043D', soundOff: '\u0417\u0432\u0443\u043A \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D', shop: '\u041C\u0430\u0433\u0430\u0437\u0438\u043D \u0441\u043A\u0438\u043D\u043E\u0432', coinsLbl: '\u041C\u043E\u043D\u0435\u0442\u044B',
-      rank: '\uD83C\uDFC6 \u0420\u0435\u0439\u0442\u0438\u043D\u0433', rankTitle: '\uD83C\uDFC6 \u041E\u0431\u0449\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433', missionBtn: '\uD83C\uDFAF \u0421\u043B\u0443\u0447\u0430\u0439\u043D\u0430\u044F \u043C\u0438\u0441\u0441\u0438\u044F', missionTitle: '\uD83C\uDFAF \u0421\u043B\u0443\u0447\u0430\u0439\u043D\u0430\u044F \u043C\u0438\u0441\u0441\u0438\u044F',
+      rank: '\u0420\u0435\u0439\u0442\u0438\u043D\u0433', rankTitle: '\u041E\u0431\u0449\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433', missionBtn: '\u0421\u043B\u0443\u0447\u0430\u0439\u043D\u0430\u044F \u043C\u0438\u0441\u0441\u0438\u044F', missionTitle: '\u0421\u043B\u0443\u0447\u0430\u0439\u043D\u0430\u044F \u043C\u0438\u0441\u0441\u0438\u044F',
       start: '\u041D\u0430\u0447\u0430\u0442\u044C', howTitle: '\u041A\u0430\u043A \u0438\u0433\u0440\u0430\u0442\u044C', howText: '\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u044D\u043A\u0440\u0430\u043D, \u0447\u0442\u043E\u0431\u044B \u0443\u0440\u043E\u043D\u0438\u0442\u044C \u0434\u0432\u0438\u0436\u0443\u0449\u0438\u0439\u0441\u044F \u0431\u043B\u043E\u043A. \u0422\u043E\u0447\u043D\u043E\u0435 \u043F\u043E\u043F\u0430\u0434\u0430\u043D\u0438\u0435 \u0434\u0430\u0451\u0442 \u043C\u043E\u043D\u0435\u0442\u0443. \u0411\u043B\u043E\u043A, \u043D\u0435 \u043F\u043E\u043F\u0430\u0432\u0448\u0438\u0439 \u043D\u0430 \u0431\u0430\u0448\u043D\u044E, \u0437\u0430\u043A\u0430\u043D\u0447\u0438\u0432\u0430\u0435\u0442 \u0438\u0433\u0440\u0443.',
       volume: '\u0413\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C', vibration: '\u0412\u0438\u0431\u0440\u0430\u0446\u0438\u044F',
       rankSaveFail: '\u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0438\u0433\u0440\u0443 \u0437\u0430\u043D\u043E\u0432\u043E \u0447\u0435\u0440\u0435\u0437 Telegram.', rankLoading: '\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430...', rankMine: '\u0412\u0430\u0448\u0435 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0435 \u043C\u0435\u0441\u0442\u043E: ', rankTop: '\u0422\u043E\u043F 100',
@@ -301,10 +304,10 @@ canvas { display: block; width: 100%; height: 100%; }
       m_best: function (n) { return '\u041D\u0430\u0431\u0435\u0440\u0438\u0442\u0435 ' + n + ' \u043E\u0447\u043A\u043E\u0432 \u0437\u0430 \u043E\u0434\u043D\u0443 \u0438\u0433\u0440\u0443'; }, m_coins: function (n) { return '\u0421\u043E\u0431\u0435\u0440\u0438\u0442\u0435 ' + n + ' \u043C\u043E\u043D\u0435\u0442'; },
       m_perfect: function (n) { return '\u0422\u043E\u0447\u043D\u043E \u043F\u043E\u043B\u043E\u0436\u0438\u0442\u0435 \u0431\u043B\u043E\u043A ' + n + ' \u0440\u0430\u0437'; }, m_games: function (n) { return '\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u0435 \u0438\u0433\u0440: ' + n; } },
     uz: { best: 'Rekord', sub: 'Blokni tushirish uchun bosing. Uni aniq qo\u2018ysangiz, o\u2018lchami saqlanadi va tanga olasiz.', play: 'O\u2018ynash', again: 'Qayta o\u2018ynash',
-      skins: 'Teriler', close: 'Yopish', settings: 'Sozlamalar', settingsBtn: '\u2699 Sozlamalar', language: 'Til', score: 'Hisob', newBest: 'Yangi rekord!',
+      skins: 'Teriler', close: 'Yopish', settings: 'Sozlamalar', settingsBtn: 'Sozlamalar', language: 'Til', score: 'Hisob', newBest: 'Yangi rekord!',
       coin1: 'tanga', coinN: 'tanga', unlock: 'Ochish', need: function (n) { return 'Yana ' + n + ' kerak'; },
       inUse: 'Tanlangan', owned: 'Sotib olingan', soundOn: 'Ovoz yoqilgan', soundOff: 'Ovoz o\u2018chirilgan', shop: 'Teri do\u2018koni', coinsLbl: 'Tangalar',
-      rank: '\uD83C\uDFC6 Reyting', rankTitle: '\uD83C\uDFC6 Global reyting', missionBtn: '\uD83C\uDFAF Tasodifiy missiya', missionTitle: '\uD83C\uDFAF Tasodifiy missiya',
+      rank: 'Reyting', rankTitle: 'Global reyting', missionBtn: 'Tasodifiy missiya', missionTitle: 'Tasodifiy missiya',
       start: 'Boshlash', howTitle: 'Qanday o\u2018ynash', howText: 'Harakatlanayotgan blokni ekranga bosib tushiring. Blokni aniq joylashtirsangiz coin olasiz. Minora ustiga tushmagan blok o\u2018yinni yakunlaydi.',
       volume: 'Ovoz balandligi', vibration: 'Vibratsiya',
       rankSaveFail: 'Natija saqlanmadi. Telegram orqali qayta oching.', rankLoading: 'Yuklanmoqda...', rankMine: 'Oxirgi saqlangan o\u2018rningiz: ', rankTop: 'Top 100',
@@ -558,6 +561,7 @@ canvas { display: block; width: 100%; height: 100%; }
 
     stack.push(nb);
     score++;
+    queueEvent({kind:'place', score:score, perfect:Math.abs(delta) <= PERFECT});
     missionBest(score);
     scoreEl.textContent = score;
     speed = Math.min(140 + score * 5, 330);
@@ -574,6 +578,7 @@ canvas { display: block; width: 100%; height: 100%; }
 
   function endGame() {
     state = 'over';
+    queueEvent({kind:'game'});
     missionAdd('games', 1);
     submitRank(score);
     sfx('over');
@@ -769,6 +774,7 @@ canvas { display: block; width: 100%; height: 100%; }
   function equip(idx) {
     skinIdx = idx;
     skin = SKINS[idx];
+    queueEvent({kind:'equip', skin:idx});
     save('stack2-skin', idx);
     if (skin.h == null) hueBase = Math.floor(Math.random() * 360);
     skinBtn.textContent = T('skins') + ' \u00b7 ' + skin.n;
@@ -788,6 +794,7 @@ canvas { display: block; width: 100%; height: 100%; }
 
   function buy() {
     if (pending < 0 || isOwned(pending) || coins < PRICE) return;
+    queueEvent({kind:'buy', skin:pending});
     coins -= PRICE;
     owned.push(pending);
     save('stack-coins', coins);
@@ -859,6 +866,73 @@ canvas { display: block; width: 100%; height: 100%; }
 
   if (tg && tg.initData) submitRank(0);
 
+
+  // Keep pending changes on the device until the server acknowledges them.
+  var profile = null, syncing = false, syncTimer = null;
+  var telegramId = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id;
+  var cloud = !!(tg && tg.initData && telegramId);
+  var queueKey = 'stack-pending-' + (telegramId || 'local');
+  var pendingEvents = [];
+  if (cloud) {
+    try { pendingEvents = JSON.parse(load(queueKey, '[]')); } catch(e) {}
+    if (!Array.isArray(pendingEvents)) pendingEvents = [];
+  }
+  var legacyProfile = {coins:coins, best:best, owned:owned.slice(), skin:skinIdx};
+  function storeQueue() { save(queueKey, JSON.stringify(pendingEvents)); }
+  function eventId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2);
+  }
+  function queueEvent(event) {
+    if (!cloud) return;
+    event.id = eventId();
+    pendingEvents.push(event);
+    storeQueue();
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncProfile, 450);
+  }
+  function applyProfile(p) {
+    profile = p;
+    coins = p.coins; best = Math.max(best, p.best);
+    owned = p.owned.slice(); skinIdx = p.skin; skin = SKINS[skinIdx] || SKINS[0];
+    save('stack-coins', coins); save('stack-best', best);
+    save('stack2-owned', JSON.stringify(owned)); save('stack2-skin', skinIdx);
+    bestEl.textContent = best;
+    skinBtn.textContent = T('skins') + ' · ' + skin.n;
+    updateCoinsUI(false);
+  }
+  async function syncProfile() {
+    if (!cloud || syncing) return;
+    syncing = true;
+    var batch = pendingEvents.slice(0, 100);
+    try {
+      var response = await fetch('/api/profile', {method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({initData:tg.initData, legacy:legacyProfile, events:batch})});
+      if (!response.ok) throw new Error('Profile unavailable');
+      var data = await response.json();
+      pendingEvents.splice(0, batch.length); storeQueue();
+      if (!pendingEvents.length) applyProfile(data.profile);
+      else profile = data.profile;
+      introBtn.disabled = false;
+      document.getElementById('syncStatus').textContent = '';
+      if (!document.getElementById('missionPanel').hidden) renderMissions();
+      if (pendingEvents.length) syncTimer = setTimeout(syncProfile, 0);
+    } catch(e) {
+      if (!profile) document.getElementById('syncStatus').textContent = 'Cloud sync unavailable. Retrying…';
+      syncTimer = setTimeout(syncProfile, 5000);
+    } finally { syncing = false; }
+  }
+  function flushProfile() {
+    if (!cloud || !pendingEvents.length) return;
+    fetch('/api/profile', {method:'POST', keepalive:true, headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({initData:tg.initData, legacy:legacyProfile, events:pendingEvents.slice(0,100)})}).catch(function(){});
+  }
+  window.addEventListener('pagehide', flushProfile);
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'hidden') flushProfile();
+    else if (cloud) syncProfile();
+  });
+
   /* Daily missions */
   var missionPool = [
     {key:'best', target:10, text:'Bir o‘yinda 10 ball'},
@@ -900,6 +974,23 @@ canvas { display: block; width: 100%; height: 100%; }
     }
   }
   function renderMissions() {
+    if (cloud) {
+      var list = document.getElementById('missionList');
+      list.textContent = '';
+      document.getElementById('missionDate').textContent = T('missionHint');
+      if (!profile) { list.textContent = T('rankLoading'); syncProfile(); return; }
+      var d = profile.daily;
+      d.missions.forEach(function(m) {
+        var value = Math.min(d.progress[m.key] || 0, m.target);
+        var row = document.createElement('div'); row.className = 'mission-row';
+        var label = document.createElement('p');
+        label.textContent = T('m_' + m.key)(m.target) + ' · ' + value + '/' + m.target + ' · +' + m.reward + ' coin';
+        if (d.paid.indexOf(m.key) >= 0) label.textContent += ' ✓';
+        var bar = document.createElement('progress'); bar.max = m.target; bar.value = value;
+        row.appendChild(label); row.appendChild(bar); list.appendChild(row);
+      });
+      return;
+    }
     refreshDaily();
     document.getElementById('missionDate').textContent = daily.day + ' · ' + T('missionHint');
     var list = document.getElementById('missionList');
@@ -925,7 +1016,10 @@ canvas { display: block; width: 100%; height: 100%; }
     window.addEventListener('keydown', function(e) { if (e.code === 'Escape' && !sheet.hidden) close(); });
   }
   bindSheet('settingsBtn', 'settingsPanel', 'settingsClose');
-  bindSheet('missionBtn', 'missionPanel', 'missionClose', renderMissions);
+  bindSheet('missionBtn', 'missionPanel', 'missionClose', function() {
+    renderMissions();
+    if (cloud) syncProfile();
+  });
   var volumeInput = document.getElementById('volume');
   var vibrationInput = document.getElementById('vibration');
   volumeInput.value = Math.round(volumeLevel * 100);
@@ -1003,6 +1097,10 @@ canvas { display: block; width: 100%; height: 100%; }
   bestEl.textContent = best;
   applyLang();
   updateCoinsUI(false);
+  if (cloud) {
+    introBtn.disabled = true;
+    syncProfile();
+  }
   requestAnimationFrame(frame);
 })();
 </script>
