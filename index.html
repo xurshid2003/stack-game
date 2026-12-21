@@ -130,6 +130,10 @@ canvas { display: block; width: 100%; height: 100%; }
 .lock { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
 .cell span { font-size: .8125rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cell .tag { font-style: normal; font-size: .75rem; color: var(--soft); text-align: center; font-variant-numeric: tabular-nums; }
+.langs { display: flex; flex-direction: column; gap: 10px; }
+.lang-label { font-weight: 600; color: var(--soft); }
+.btn.lang { text-transform: none; letter-spacing: 0; font-size: 1rem; text-align: left; }
+.btn.lang[aria-pressed="true"] { border-color: var(--accent); background: rgba(255, 246, 168, .18); }
 .buy {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
@@ -146,7 +150,12 @@ canvas { display: block; width: 100%; height: 100%; }
     <div class="score" id="score">0</div>
     <div class="side">
       <div class="coins" id="coinsPill" aria-label="Coins"><span class="coin"></span><span id="coins">0</span></div>
-      <div class="best">Best <span id="best">0</span></div>
+      <div class="best"><span id="bestLbl">Best</span> <span id="best">0</span></div>
+      <button class="icon-btn" id="settingsBtn" type="button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/>
+        </svg>
+      </button>
       <button class="icon-btn" id="muteBtn" type="button" aria-label="Sound on">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
           <path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/>
@@ -167,7 +176,7 @@ canvas { display: block; width: 100%; height: 100%; }
   <div class="panel" id="panel" hidden>
     <div class="sheet" role="dialog" aria-label="Skin shop">
       <div class="sheet-head">
-        <h2>Skins</h2>
+        <h2 id="skinsTitle">Skins</h2>
         <div class="bal"><span class="coin"></span><span id="balance">0</span></div>
         <button class="btn ghost small" id="closeBtn" type="button">Close</button>
       </div>
@@ -175,6 +184,20 @@ canvas { display: block; width: 100%; height: 100%; }
       <div class="buy" id="buyBar" hidden>
         <span id="buyText"></span>
         <button class="btn play small" id="buyBtn" type="button">Unlock</button>
+      </div>
+    </div>
+  </div>
+  <div class="panel" id="settingsPanel" hidden>
+    <div class="sheet" role="dialog" aria-label="Settings">
+      <div class="sheet-head">
+        <h2 id="settingsTitle">Settings</h2>
+        <button class="btn ghost small" id="settingsClose" type="button">Close</button>
+      </div>
+      <div class="langs">
+        <div id="langLabel" class="lang-label">Language</div>
+        <button class="btn ghost lang" type="button" data-lang="en">English</button>
+        <button class="btn ghost lang" type="button" data-lang="ru">Русский</button>
+        <button class="btn ghost lang" type="button" data-lang="uz">O‘zbekcha</button>
       </div>
     </div>
   </div>
@@ -213,6 +236,32 @@ canvas { display: block; width: 100%; height: 100%; }
   var buyBar = document.getElementById('buyBar');
   var buyText = document.getElementById('buyText');
   var buyBtn = document.getElementById('buyBtn');
+
+  var settingsBtn = document.getElementById('settingsBtn');
+  var settingsPanel = document.getElementById('settingsPanel');
+  var settingsClose = document.getElementById('settingsClose');
+
+  /* ---------- languages ---------- */
+  var I18N = {
+    en: { best: 'Best', sub: 'Tap to drop the block. Land it exactly to keep its size and earn a coin.', play: 'Play', again: 'Play again',
+      skins: 'Skins', close: 'Close', settings: 'Settings', language: 'Language', score: 'Score', newBest: 'New best!',
+      coin1: 'coin', coinN: 'coins', unlock: 'Unlock', need: function (n) { return 'Need ' + n + ' more'; },
+      inUse: 'In use', owned: 'Owned', soundOn: 'Sound on', soundOff: 'Sound off', shop: 'Skin shop', coinsLbl: 'Coins' },
+    ru: { best: 'Рекорд', sub: 'Нажмите, чтобы уронить блок. Положите его точно, чтобы сохранить размер и получить монету.', play: 'Играть', again: 'Играть снова',
+      skins: 'Скины', close: 'Закрыть', settings: 'Настройки', language: 'Язык', score: 'Счёт', newBest: 'Новый рекорд!',
+      coin1: 'монета', coinN: 'монет', unlock: 'Открыть', need: function (n) { return 'Нужно ещё ' + n; },
+      inUse: 'Выбран', owned: 'Куплен', soundOn: 'Звук включён', soundOff: 'Звук выключен', shop: 'Магазин скинов', coinsLbl: 'Монеты' },
+    uz: { best: 'Rekord', sub: 'Blokni tushirish uchun bosing. Uni aniq qo\u2018ysangiz, o\u2018lchami saqlanadi va tanga olasiz.', play: 'O\u2018ynash', again: 'Qayta o\u2018ynash',
+      skins: 'Teriler', close: 'Yopish', settings: 'Sozlamalar', language: 'Til', score: 'Hisob', newBest: 'Yangi rekord!',
+      coin1: 'tanga', coinN: 'tanga', unlock: 'Ochish', need: function (n) { return 'Yana ' + n + ' kerak'; },
+      inUse: 'Tanlangan', owned: 'Sotib olingan', soundOn: 'Ovoz yoqilgan', soundOff: 'Ovoz o\u2018chirilgan', shop: 'Teri do\u2018koni', coinsLbl: 'Tangalar' }
+  };
+  var lang = load('stack-lang', null);
+  if (!I18N[lang]) {
+    var nav = ((tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || navigator.language || 'en').slice(0, 2).toLowerCase();
+    lang = I18N[nav] ? nav : 'en';
+  }
+  function T(k) { return I18N[lang][k]; }
 
   var VW = 440, BH = 24, START = 140, RANGE = 115, PERFECT = 5, PRICE = 100;
   var COS = 0.866, SIN = 0.5;
@@ -324,7 +373,7 @@ canvas { display: block; width: 100%; height: 100%; }
   function updateMuteUI() {
     slashEl.hidden = !muted;
     wavesEl.hidden = muted;
-    muteBtn.setAttribute('aria-label', muted ? 'Sound off' : 'Sound on');
+    muteBtn.setAttribute('aria-label', muted ? T('soundOff') : T('soundOn'));
   }
 
   /* ---------- drawing ---------- */
@@ -454,6 +503,13 @@ canvas { display: block; width: 100%; height: 100%; }
     spawn();
   }
 
+  var lastBest = false;
+  function renderOver() {
+    titleEl.textContent = T('score') + ' ' + score;
+    subEl.textContent = (lastBest ? T('newBest') : T('best') + ' ' + best) + (runCoins ? '  \u00b7  +' + runCoins + ' ' + (runCoins === 1 ? T('coin1') : T('coinN')) : '');
+    playBtn.textContent = T('again');
+  }
+
   function endGame() {
     state = 'over';
     sfx('over');
@@ -464,9 +520,8 @@ canvas { display: block; width: 100%; height: 100%; }
       bestEl.textContent = best;
       save('stack-best', best);
     }
-    titleEl.textContent = 'Score ' + score;
-    subEl.textContent = (isBest ? 'New best!' : 'Best ' + best) + (runCoins ? '  \u00b7  +' + runCoins + (runCoins === 1 ? ' coin' : ' coins') : '');
-    playBtn.textContent = 'Play again';
+    lastBest = isBest;
+    renderOver();
     updateCoinsUI(false);
     overlay.hidden = false;
   }
@@ -583,13 +638,13 @@ canvas { display: block; width: 100%; height: 100%; }
   function updateBuyBar() {
     if (pending < 0 || isOwned(pending)) { buyBar.hidden = true; return; }
     buyBar.hidden = false;
-    buyText.textContent = SKINS[pending].n + ' \u00b7 ' + PRICE + ' coins';
+    buyText.textContent = SKINS[pending].n + ' \u00b7 ' + PRICE + ' ' + T('coinN');
     if (coins >= PRICE) {
       buyBtn.disabled = false;
-      buyBtn.textContent = 'Unlock';
+      buyBtn.textContent = T('unlock');
     } else {
       buyBtn.disabled = true;
-      buyBtn.textContent = 'Need ' + (PRICE - coins) + ' more';
+      buyBtn.textContent = T('need')(PRICE - coins);
     }
   }
 
@@ -616,8 +671,8 @@ canvas { display: block; width: 100%; height: 100%; }
       nm.textContent = sk.n;
       var tag = document.createElement('em');
       tag.className = 'tag';
-      if (idx === skinIdx) tag.textContent = 'In use';
-      else if (own) tag.textContent = 'Owned';
+      if (idx === skinIdx) tag.textContent = T('inUse');
+      else if (own) tag.textContent = T('owned');
       else tag.innerHTML = '<i class="coin sm"></i>' + PRICE;
       b.appendChild(sw);
       b.appendChild(nm);
@@ -634,7 +689,7 @@ canvas { display: block; width: 100%; height: 100%; }
     skin = SKINS[idx];
     save('stack2-skin', idx);
     if (skin.h == null) hueBase = Math.floor(Math.random() * 360);
-    skinBtn.textContent = 'Skins \u00b7 ' + skin.n;
+    skinBtn.textContent = T('skins') + ' \u00b7 ' + skin.n;
   }
 
   function onCell(idx) {
@@ -677,6 +732,37 @@ canvas { display: block; width: 100%; height: 100%; }
     skinBtn.focus({ preventScroll: true });
   }
 
+  /* ---------- settings ---------- */
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.getElementById('bestLbl').textContent = T('best');
+    document.getElementById('skinsTitle').textContent = T('skins');
+    document.getElementById('settingsTitle').textContent = T('settings');
+    document.getElementById('langLabel').textContent = T('language');
+    closeBtn.textContent = T('close');
+    settingsClose.textContent = T('close');
+    settingsBtn.setAttribute('aria-label', T('settings'));
+    coinsPill.setAttribute('aria-label', T('coinsLbl'));
+    panel.firstElementChild.setAttribute('aria-label', T('shop'));
+    settingsPanel.firstElementChild.setAttribute('aria-label', T('settings'));
+    skinBtn.textContent = T('skins') + ' \u00b7 ' + skin.n;
+    if (state === 'over') renderOver();
+    else { playBtn.textContent = T('play'); subEl.textContent = T('sub'); }
+    Array.prototype.forEach.call(settingsPanel.querySelectorAll('[data-lang]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-lang') === lang ? 'true' : 'false');
+    });
+    updateMuteUI();
+    if (!panel.hidden) renderGrid();
+  }
+  function openSettings() { settingsPanel.hidden = false; settingsClose.focus({ preventScroll: true }); }
+  function closeSettings() { settingsPanel.hidden = true; settingsBtn.focus({ preventScroll: true }); }
+  settingsBtn.addEventListener('click', openSettings);
+  settingsClose.addEventListener('click', closeSettings);
+  settingsPanel.addEventListener('pointerdown', function (e) { if (e.target === settingsPanel) closeSettings(); });
+  Array.prototype.forEach.call(settingsPanel.querySelectorAll('[data-lang]'), function (b) {
+    b.addEventListener('click', function () { lang = b.getAttribute('data-lang'); save('stack-lang', lang); applyLang(); });
+  });
+
   /* ---------- wiring ---------- */
   playBtn.addEventListener('click', function () { ensureAudio(); reset(); });
   skinBtn.addEventListener('click', openPanel);
@@ -695,6 +781,7 @@ canvas { display: block; width: 100%; height: 100%; }
   window.addEventListener('pointerdown', ensureAudio, { passive: true });
   canvas.addEventListener('pointerdown', function (e) { e.preventDefault(); drop(); });
   window.addEventListener('keydown', function (e) {
+    if (e.code === 'Escape' && !settingsPanel.hidden) { closeSettings(); return; }
     if (e.code === 'Escape' && !panel.hidden) { closePanel(); return; }
     if (e.code === 'Space' && state === 'play') { e.preventDefault(); drop(); }
   });
@@ -706,7 +793,7 @@ canvas { display: block; width: 100%; height: 100%; }
   pieces = []; rings = []; floats = []; cam = 0; camTarget = 0; score = 0; runCoins = 0; combo = 0; speed = 140; cur = null;
   state = 'idle';
   bestEl.textContent = best;
-  skinBtn.textContent = 'Skins \u00b7 ' + skin.n;
+  applyLang();
   updateMuteUI();
   updateCoinsUI(false);
   requestAnimationFrame(frame);
