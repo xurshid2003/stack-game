@@ -69,6 +69,78 @@ function resize(){
  canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);
 }
 window.addEventListener('resize',resize);resize();
+
+var ballSkins=[
+ {n:'Graphite',c:'#303744',hi:'#657184',accent:'#a0afc3'},
+ {n:'Coral',c:'#e86170',hi:'#ffb1a7',accent:'#fff0c8'},
+ {n:'Ocean',c:'#237cc7',hi:'#8edfff',accent:'#d2f5ff'},
+ {n:'Lime',c:'#65a92f',hi:'#d5f88c',accent:'#e8ffab'},
+ {n:'Gold',c:'#c28b20',hi:'#ffe68c',accent:'#fff1b4'},
+ {n:'Violet',c:'#7544b7',hi:'#c5a4ff',accent:'#f2d8ff'},
+ {n:'Mint',c:'#1d9b86',hi:'#9df5d8',accent:'#dcfff4'},
+ {n:'Ruby',c:'#b72451',hi:'#ff8fa6',accent:'#ffd4dc'},
+ {n:'Ice',c:'#80b5c8',hi:'#ecffff',accent:'#ffffff'},
+ {n:'Cosmic',c:'#493784',hi:'#b78cff',accent:'#5ce3ee'}
+];
+var roadSkins=[
+ {n:'Candy Lane',floor:'#faf7f3',sky:'#f5e4e2',walls:['#e981b0','#f3dc71','#7ed7d9','#b49be6','#f2a17e'],mark:'#91d3d0'},
+ {n:'Arctic',floor:'#e8f5ff',sky:'#c7e7fa',walls:['#77b8de','#b4dff2','#79d8df'],mark:'#80b7d8'},
+ {n:'Sunset',floor:'#ffe1c2',sky:'#f5a69b',walls:['#ed766e','#f4a862','#d85c89'],mark:'#d88f69'},
+ {n:'Neon City',floor:'#24233b',sky:'#19172f',walls:['#f05eb8','#50dce0','#7769e9'],mark:'#7be7ff'},
+ {n:'Forest',floor:'#dfeccf',sky:'#b1d5b0',walls:['#57946a','#88b96c','#4baf91'],mark:'#79a96d'},
+ {n:'Desert',floor:'#f5deb1',sky:'#eac69d',walls:['#d38c56','#e3b46c','#b87e62'],mark:'#c49c69'},
+ {n:'Lavender',floor:'#ede2fa',sky:'#cfb6e7',walls:['#ad82d7','#d09ce4','#8e8cdd'],mark:'#ae8ecf'},
+ {n:'Midnight',floor:'#222b40',sky:'#18243a',walls:['#344b70','#496aa0','#5973b5'],mark:'#7089b7'},
+ {n:'Mint',floor:'#e2faf0',sky:'#bdebdc',walls:['#69c5ac','#91d8d2','#a5dd95'],mark:'#7cbfaf'},
+ {n:'Prism',floor:'#f4effc',sky:'#d4c7f2',walls:['#ee88c2','#79c9f0','#f2c774','#91ddc5'],mark:'#b09cdd'}
+];
+
+
+var prices=[0,100,100,250,250,500,500,1000,1000,1000];
+var skinKey=key+'-wallet',skinTab='ball',skinChoice={ball:0,road:0};
+function emptyWallet(){return {gems:0,owned:{ball:[0],road:[0]},selected:{ball:0,road:0}};}
+function clone(v){return JSON.parse(JSON.stringify(v));}
+function readWallet(){
+ try{var v=JSON.parse(localStorage.getItem(skinKey));if(v&&v.wallet&&Array.isArray(v.queue))return v;}catch(e){}
+ return {wallet:emptyWallet(),queue:[]};
+}
+var stored=readWallet(),wallet=stored.wallet,queue=stored.queue,storeBusy=false,storeReady=!tg||!tg.initData;
+skinChoice=wallet.selected;
+function saveWallet(){
+ try{localStorage.setItem(skinKey,JSON.stringify({wallet:wallet,queue:queue}));}catch(e){}
+ skinChoice=wallet.selected;
+ var balance=document.getElementById('gemBalance');if(balance)balance.textContent='◆ '+wallet.gems;
+}
+function uid(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
+function applyWallet(w,a){
+ if(a.kind==='stage')w.gems+=10;
+ else if(a.kind==='gem')w.gems++;
+ else if(a.kind==='buy'){
+  if(w.owned[a.category].indexOf(a.index)<0 && w.gems>=prices[a.index]){
+   w.gems-=prices[a.index];w.owned[a.category].push(a.index);
+  }
+ }else if(a.kind==='equip'&&w.owned[a.category].indexOf(a.index)>=0)w.selected[a.category]=a.index;
+}
+function walletAction(a){
+ a.id=uid();applyWallet(wallet,a);
+ if(tg&&tg.initData)queue.push(a);
+ saveWallet();syncSkins();
+}
+async function syncSkins(){
+ if(!tg||!tg.initData||storeBusy)return;
+ storeBusy=true;var batch=queue.slice(0,100);
+ try{
+  var r=await fetch('/api/catchup/store',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({initData:tg.initData,actions:batch})});
+  if(!r.ok)throw Error();
+  var data=await r.json();queue.splice(0,batch.length);
+  wallet=data.wallet;queue.forEach(function(a){applyWallet(wallet,a);});
+  storeReady=true;saveWallet();
+  if(skinPanel&&!skinPanel.hidden)renderSkins();
+ }catch(e){}
+ finally{storeBusy=false;if(queue.length)setTimeout(syncSkins,3000);}
+}
+
 function project(px,y,z){
  var f=12,scale=f/(f+Math.max(-5,z)),unit=Math.min(W/9,H/3.1);
  var horizon=H*.19,ground=H*.79;
@@ -169,6 +241,52 @@ function gem(px,z){
  polygon([[p[0],p[1]-r*1.4],[p[0]+r,p[1]],[p[0],p[1]+r*1.4],[p[0]-r,p[1]]],'#e8a832');
  polygon([[p[0],p[1]-r*1.4],[p[0]+r,p[1]],[p[0],p[1]+r*.2],[p[0]-r,p[1]]],'#ffe39a');
 }
+
+
+var skinPanel=document.getElementById('skinsPanel'),skinGrid=document.getElementById('skinGrid'),pendingSkin=-1;
+function renderSkins(){
+ document.querySelectorAll('[data-tab]').forEach(function(b){b.setAttribute('aria-selected',String(b.dataset.tab===skinTab));});
+ skinGrid.textContent='';
+ var list=skinTab==='ball'?ballSkins:roadSkins;
+ list.forEach(function(sk,i){
+  var owned=wallet.owned[skinTab].indexOf(i)>=0;
+  var b=document.createElement('button'),preview=document.createElement('span'),shape=document.createElement('i'),label=document.createElement('span');
+  b.type='button';b.setAttribute('aria-pressed',String(skinChoice[skinTab]===i));
+  preview.className='skin-preview'+(skinTab==='road'?' road':'');
+  if(skinTab==='ball'){
+   preview.style.background='#e6ebf3';
+   shape.style.background='radial-gradient(circle at 28% 25%,'+sk.hi+','+sk.c+' 65%)';
+  }else{
+   preview.style.background=sk.sky;
+   shape.style.background='linear-gradient(135deg,'+sk.walls[0]+','+sk.floor+')';
+  }
+  label.textContent=sk.n+(owned?' · Owned':' · '+prices[i]+' gems');
+  preview.appendChild(shape);b.appendChild(preview);b.appendChild(label);
+  b.onclick=function(){
+   pendingSkin=owned?-1:i;
+   if(owned)walletAction({kind:'equip',category:skinTab,index:i});
+   renderSkins();
+  };
+  skinGrid.appendChild(b);
+ });
+ var purchase=document.getElementById('skinPurchase'),button=document.getElementById('purchaseBtn');
+ purchase.hidden=pendingSkin<0;
+ if(pendingSkin>=0){
+  document.getElementById('purchaseLabel').textContent=list[pendingSkin].n+' · '+prices[pendingSkin]+' gems';
+  button.disabled=wallet.gems<prices[pendingSkin]||!storeReady;
+  button.textContent=!storeReady?'Loading…':wallet.gems<prices[pendingSkin]?'Need more gems':'Unlock';
+ }
+}
+document.getElementById('skinsBtn').onclick=function(){pendingSkin=-1;skinPanel.hidden=false;renderSkins();};
+document.getElementById('closeSkins').onclick=function(){skinPanel.hidden=true;pendingSkin=-1;};
+document.querySelectorAll('[data-tab]').forEach(function(b){b.onclick=function(){skinTab=b.dataset.tab;pendingSkin=-1;renderSkins();};});
+document.getElementById('purchaseBtn').onclick=function(){
+ if(pendingSkin<0||!storeReady||wallet.gems<prices[pendingSkin])return;
+ var i=pendingSkin;pendingSkin=-1;
+ walletAction({kind:'buy',category:skinTab,index:i});
+ walletAction({kind:'equip',category:skinTab,index:i});renderSkins();
+};
+window.addEventListener('online',syncSkins);
 
 var jumpY=0,jumpV=0,trailPoints=[],particles=[];
 function jump(){
