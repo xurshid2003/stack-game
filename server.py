@@ -102,8 +102,8 @@ def new_profile(legacy):
         v = legacy.get(key, 0)
         return min(limit, max(0, v)) if type(v) is int else 0
     owned = legacy.get("owned", [])
-    owned = sorted({0} | {i for i in owned if type(i) is int and 0 <= i <= 20}) if isinstance(owned, list) else [0]
-    skin = number("skin", 20)
+    owned = sorted({0} | {i for i in owned if type(i) is int and 0 <= i <= 40}) if isinstance(owned, list) else [0]
+    skin = number("skin", 40)
     return {"coins": number("coins", 1000000), "best": number("best", 10000),
             "owned": owned, "skin": skin if skin in owned else 0, "daily": daily_state()}
 
@@ -126,12 +126,13 @@ def apply_event(p, event):
         progress["games"] += 1
     elif kind == "buy":
         i = event.get("skin")
-        if type(i) is not int or not 1 <= i <= 20:
+        if type(i) is not int or not 1 <= i <= 40:
             raise ValueError("Invalid skin")
         if i not in p["owned"]:
-            if p["coins"] < 100:
+            price = 100 if i <= 20 else 250 if i <= 30 else 500
+            if p["coins"] < price:
                 raise ValueError("Not enough coins")
-            p["coins"] -= 100
+            p["coins"] -= price
             p["owned"].append(i)
     elif kind == "equip":
         i = event.get("skin")

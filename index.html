@@ -159,6 +159,46 @@ canvas { display: block; width: 100%; height: 100%; }
 @media(max-height:540px) { .menu-tools { top:75px; } .overlay { padding-top:24%; } }
 .menu-tools .btn { border-radius:12px; background:linear-gradient(145deg,rgba(255,255,255,.19),rgba(255,255,255,.07)); box-shadow:0 3px 10px rgba(0,0,0,.12); font-weight:600; letter-spacing:.02em; text-transform:none; }
   .menu-tools { gap:8px; }
+
+  .menu-tools .btn { display:flex; align-items:center; justify-content:center; gap:7px; border-radius:10px; }
+  .menu-tools .btn::before, .settings-icon::before {
+    content:""; width:19px; height:19px; flex:none; background:currentColor;
+    mask:var(--icon) center / contain no-repeat; -webkit-mask:var(--icon) center / contain no-repeat;
+  }
+  .menu-tools #settingsBtn { position:fixed; } /* override below for the game frame */
+  .menu-tools #settingsBtn { position:relative; }
+  #settingsPanel { align-items:center; justify-content:center; padding:18px; }
+  #settingsPanel .sheet { width:min(390px,100%); max-height:90%; border:1px solid rgba(255,255,255,.55); border-radius:16px; padding:22px; }
+  #settingsPanel .sheet-head { border-bottom:1px solid var(--line); padding-bottom:14px; }
+  .settings-icons { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:12px 0 18px; }
+  .settings-icon { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-height:72px; border:1px solid var(--line); border-radius:12px; color:var(--fg); background:rgba(255,255,255,.07); cursor:pointer; font:inherit; font-size:.75rem; }
+  .settings-icon::before { width:25px; height:25px; }
+  .settings-icon[aria-pressed="false"] { opacity:.55; }
+  #settingsPanel .settings-content { padding:0; }
+  #settingsPanel .langs { margin-top:12px; }
+  .tier-tabs { display:flex; gap:8px; padding:0 0 12px; }
+  .tier-tabs button { flex:1; padding:9px 4px; border:1px solid var(--line); background:transparent; color:var(--fg); border-radius:9px; font:inherit; cursor:pointer; }
+  .tier-tabs button[aria-selected="true"] { background:rgba(255,255,255,.17); border-color:var(--accent); }
+  .tier-tabs button[data-tier="rare"] { color:#9bd9ff; }
+  .tier-tabs button[data-tier="epic"] { color:#e4b5ff; }
+  .swatch canvas { display:block; width:100%; height:100%; }
+#settingsBtn { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%208a4%204%200%201%200%200%208%204%204%200%200%200%200-8Zm0-6%202%203%203-.5%201.5%202.6-.9%202.9%202.4%202-1.5%202.6-3-.1-1.5%203h-3l-1.5-3-3%20.1L5%2012l2.4-2-.9-2.9L8%204.5l3%20.5Z%22%20fill%3D%22black%22%20fill-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E"); }
+#rankBtn { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M3%2020h18v2H3zM5%2011h4v8H5zM10%203h4v16h-4zM15%208h4v11h-4z%22%20fill%3D%22black%22%20fill-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E"); }
+#missionBtn { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M8%203h8v3h4v16H4V6h4zm2%202v2h4V5zm-3%209%203%203%207-7-1.5-1.5-5.5%205.5-1.5-1.5z%22%20fill%3D%22black%22%20fill-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E"); }
+.ico-vibrate { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M8%203h8v18H8zm2%202v14h4V5zM4%206l2%203-2%203%202%203-2%203-1-1%201-2-2-3%202-3-1-2zm16%200%201%201-1%202%202%203-2%203%201%202-1%201-2-3%202-3-2-3z%22%20fill%3D%22black%22%20fill-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E"); }
+.ico-language { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M3%205h10v2h-2c-.5%203-2%206-4%208l3%202-1%202-4-3-3%202-1-2%203-2-2-4%202-1%202%204c2-2%203-4%203-6H3zm13%205h2l5%2012h-2l-1-3h-6l-1%203h-2zm1%203-2%204h3z%22%20fill%3D%22black%22%20fill-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E"); }
+.ico-help { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%202a10%2010%200%201%200%200%2020%2010%2010%200%200%200%200-20zm0%202a8%208%200%201%201%200%2016%208%208%200%200%201%200-16zm-3%206a3%203%200%201%201%205%202c-1%201-2%202-2%204h-2c0-3%202-4%203-5%202-2-1-4-2-2zm1%208h2v2h-2z%22%20fill%3D%22black%22%20fill-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E"); }
+.ico-sound { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M3%209h4l5-4v14l-5-4H3zm12-2c5%202%205%208%200%2010l-1-2c3-2%203-4%200-6z%22%20fill%3D%22black%22%20fill-rule%3D%22evenodd%22%2F%3E%3C%2Fsvg%3E"); }
+
+  .overlay #settingsBtn { position:absolute; top:88px; left:16px; width:44px; height:44px; min-height:0; padding:0; font-size:0; border-radius:12px; pointer-events:auto; }
+  .overlay #settingsBtn::before { width:24px; height:24px; }
+  .overlay .menu-tools { top:auto; bottom:max(16px,env(safe-area-inset-bottom)); left:12px; right:12px; gap:8px; padding:8px; border:1px solid rgba(255,255,255,.2); border-radius:16px; background:rgba(15,25,35,.28); backdrop-filter:blur(12px); }
+  .overlay .menu-tools .btn { flex:1; min-height:54px; flex-direction:column; gap:4px; border:0; border-radius:10px; background:transparent; box-shadow:none; font-size:.72rem; text-transform:none; }
+  .overlay .menu-tools .btn::before { width:23px; height:23px; }
+  .overlay .menu-tools #skinBtn { --icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%20d%3D%22M12%202%202%208l10%206%2010-6z%20M2%2012l10%206%2010-6%20M2%2016l10%206%2010-6%22%2F%3E%3C%2Fsvg%3E"); }
+  @media(max-height:480px) { .overlay #settingsBtn { top:62px; } .overlay .menu-tools .btn { min-height:40px; } }
+
+  .overlay #settingsBtn::before { content:""; display:block; background:currentColor; mask:var(--icon) center / contain no-repeat; -webkit-mask:var(--icon) center / contain no-repeat; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap">
 
@@ -181,16 +221,17 @@ canvas { display: block; width: 100%; height: 100%; }
     </div>
   </div>
   <div class="overlay" id="overlay">
-    <div class="menu-tools">
-      <button class="btn ghost" id="rankBtn" type="button" data-i18n="rank">Reyting</button>
-      <button class="btn ghost" id="settingsBtn" type="button" data-i18n="settingsBtn">Settings</button>
-      <button class="btn ghost" id="missionBtn" type="button" data-i18n="missionBtn">Random mission</button>
-    </div>
+    <button class="btn ghost" id="settingsBtn" type="button" data-i18n="settingsBtn" aria-label="Settings">Settings</button>
+    <nav class="menu-tools" aria-label="Game menu">
+      <button class="btn ghost" id="skinBtn" type="button">Skins</button>
+
+      <button class="btn ghost" id="missionBtn" type="button" data-i18n="missionBtn">Missions</button>
+      <button class="btn ghost" id="rankBtn" type="button" data-i18n="rank">Rankings</button>
+    </nav>
     <h1 id="title">Stack</h1>
     <p id="sub">Tap to drop the block. Land it exactly to keep its size and earn a coin.</p>
     <div class="actions">
       <button class="btn play" id="playBtn" type="button">Play</button>
-      <button class="btn ghost" id="skinBtn" type="button">Skins</button>
     </div>
   </div>
   <div class="panel" id="panel" hidden>
@@ -200,6 +241,7 @@ canvas { display: block; width: 100%; height: 100%; }
         <div class="bal"><span class="coin"></span><span id="balance">0</span></div>
         <button class="btn ghost small" id="closeBtn" type="button" data-i18n="close">Close</button>
       </div>
+      <div class="tier-tabs" id="tierTabs" role="tablist" aria-label="Skin categories"></div>
       <div class="grid" id="grid"></div>
       <div class="buy" id="buyBar" hidden>
         <span id="buyText"></span>
@@ -216,10 +258,16 @@ canvas { display: block; width: 100%; height: 100%; }
   <div class="sheet" role="dialog" aria-label="Settings">
     <div class="sheet-head"><h2 data-i18n="settings">Settings</h2><button class="btn ghost small" id="settingsClose" data-i18n="close">Yopish</button></div>
     <div class="settings-content">
-      <details><summary data-i18n="howTitle">How to play</summary><p data-i18n="howText"></p></details>
+      <div class="settings-icons">
+        <label class="settings-icon ico-vibrate" id="vibrateToggle"><span data-i18n="vibration">Vibration</span><input id="vibration" type="checkbox" checked hidden></label>
+        <button class="settings-icon ico-language" id="languageToggle" type="button"><span data-i18n="language">Language</span></button>
+        <button class="settings-icon ico-help" id="helpToggle" type="button"><span data-i18n="howTitle">How to play</span></button>
+      </div>
+      <p id="helpText" data-i18n="howText" hidden></p>
+      <button class="settings-icon ico-sound" id="soundToggle" type="button"><span data-i18n="volume">Sound</span></button>
       <label><span data-i18n="volume">Volume</span> <input id="volume" type="range" min="0" max="100" value="70"></label>
-      <label><span data-i18n="vibration">Vibratsiya</span> <input id="vibration" type="checkbox" checked></label>
-      <div class="langs">
+
+      <div class="langs" id="languageChoices" hidden>
         <div class="lang-label" id="langLabel" data-i18n="language">Language</div>
         <button class="btn ghost lang" type="button" data-lang="en">English</button>
         <button class="btn ghost lang" type="button" data-lang="ru">Русский</button>
@@ -285,7 +333,7 @@ canvas { display: block; width: 100%; height: 100%; }
       skins: 'Skins', close: 'Close', settings: 'Settings', settingsBtn: 'Settings', language: 'Language', score: 'Score', newBest: 'New best!',
       coin1: 'coin', coinN: 'coins', unlock: 'Unlock', need: function (n) { return 'Need ' + n + ' more'; },
       inUse: 'In use', owned: 'Owned', soundOn: 'Sound on', soundOff: 'Sound off', shop: 'Skin shop', coinsLbl: 'Coins',
-      rank: 'Leaderboard', rankTitle: 'Global leaderboard', missionBtn: 'Random mission', missionTitle: 'Random mission',
+      rank: 'Leaderboard', rankTitle: 'Global leaderboard', missionBtn: 'Missions', missionTitle: 'Missions',
       start: 'Start', howTitle: 'How to play', howText: 'Tap the screen to drop the moving block. Land it exactly to earn a coin. A block that misses the tower ends the game.',
       volume: 'Volume', vibration: 'Vibration',
       rankSaveFail: 'Score not saved. Reopen the game from Telegram.', rankLoading: 'Loading...', rankMine: 'Your last saved rank: ', rankTop: 'Top 100',
@@ -296,7 +344,7 @@ canvas { display: block; width: 100%; height: 100%; }
       skins: '\u0421\u043A\u0438\u043D\u044B', close: '\u0417\u0430\u043A\u0440\u044B\u0442\u044C', settings: '\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438', settingsBtn: '\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438', language: '\u042F\u0437\u044B\u043A', score: '\u0421\u0447\u0451\u0442', newBest: '\u041D\u043E\u0432\u044B\u0439 \u0440\u0435\u043A\u043E\u0440\u0434!',
       coin1: '\u043C\u043E\u043D\u0435\u0442\u0430', coinN: '\u043C\u043E\u043D\u0435\u0442', unlock: '\u041E\u0442\u043A\u0440\u044B\u0442\u044C', need: function (n) { return '\u041D\u0443\u0436\u043D\u043E \u0435\u0449\u0451 ' + n; },
       inUse: '\u0412\u044B\u0431\u0440\u0430\u043D', owned: '\u041A\u0443\u043F\u043B\u0435\u043D', soundOn: '\u0417\u0432\u0443\u043A \u0432\u043A\u043B\u044E\u0447\u0451\u043D', soundOff: '\u0417\u0432\u0443\u043A \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D', shop: '\u041C\u0430\u0433\u0430\u0437\u0438\u043D \u0441\u043A\u0438\u043D\u043E\u0432', coinsLbl: '\u041C\u043E\u043D\u0435\u0442\u044B',
-      rank: '\u0420\u0435\u0439\u0442\u0438\u043D\u0433', rankTitle: '\u041E\u0431\u0449\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433', missionBtn: '\u0421\u043B\u0443\u0447\u0430\u0439\u043D\u0430\u044F \u043C\u0438\u0441\u0441\u0438\u044F', missionTitle: '\u0421\u043B\u0443\u0447\u0430\u0439\u043D\u0430\u044F \u043C\u0438\u0441\u0441\u0438\u044F',
+      rank: '\u0420\u0435\u0439\u0442\u0438\u043D\u0433', rankTitle: '\u041E\u0431\u0449\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433', missionBtn: '\u041C\u0438\u0441\u0441\u0438\u0438', missionTitle: '\u041C\u0438\u0441\u0441\u0438\u0438',
       start: '\u041D\u0430\u0447\u0430\u0442\u044C', howTitle: '\u041A\u0430\u043A \u0438\u0433\u0440\u0430\u0442\u044C', howText: '\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u044D\u043A\u0440\u0430\u043D, \u0447\u0442\u043E\u0431\u044B \u0443\u0440\u043E\u043D\u0438\u0442\u044C \u0434\u0432\u0438\u0436\u0443\u0449\u0438\u0439\u0441\u044F \u0431\u043B\u043E\u043A. \u0422\u043E\u0447\u043D\u043E\u0435 \u043F\u043E\u043F\u0430\u0434\u0430\u043D\u0438\u0435 \u0434\u0430\u0451\u0442 \u043C\u043E\u043D\u0435\u0442\u0443. \u0411\u043B\u043E\u043A, \u043D\u0435 \u043F\u043E\u043F\u0430\u0432\u0448\u0438\u0439 \u043D\u0430 \u0431\u0430\u0448\u043D\u044E, \u0437\u0430\u043A\u0430\u043D\u0447\u0438\u0432\u0430\u0435\u0442 \u0438\u0433\u0440\u0443.',
       volume: '\u0413\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C', vibration: '\u0412\u0438\u0431\u0440\u0430\u0446\u0438\u044F',
       rankSaveFail: '\u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0438\u0433\u0440\u0443 \u0437\u0430\u043D\u043E\u0432\u043E \u0447\u0435\u0440\u0435\u0437 Telegram.', rankLoading: '\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430...', rankMine: '\u0412\u0430\u0448\u0435 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0435 \u043C\u0435\u0441\u0442\u043E: ', rankTop: '\u0422\u043E\u043F 100',
@@ -307,7 +355,7 @@ canvas { display: block; width: 100%; height: 100%; }
       skins: 'Teriler', close: 'Yopish', settings: 'Sozlamalar', settingsBtn: 'Sozlamalar', language: 'Til', score: 'Hisob', newBest: 'Yangi rekord!',
       coin1: 'tanga', coinN: 'tanga', unlock: 'Ochish', need: function (n) { return 'Yana ' + n + ' kerak'; },
       inUse: 'Tanlangan', owned: 'Sotib olingan', soundOn: 'Ovoz yoqilgan', soundOff: 'Ovoz o\u2018chirilgan', shop: 'Teri do\u2018koni', coinsLbl: 'Tangalar',
-      rank: 'Reyting', rankTitle: 'Global reyting', missionBtn: 'Tasodifiy missiya', missionTitle: 'Tasodifiy missiya',
+      rank: 'Reyting', rankTitle: 'Global reyting', missionBtn: 'Missiyalar', missionTitle: 'Missiyalar',
       start: 'Boshlash', howTitle: 'Qanday o\u2018ynash', howText: 'Harakatlanayotgan blokni ekranga bosib tushiring. Blokni aniq joylashtirsangiz coin olasiz. Minora ustiga tushmagan blok o\u2018yinni yakunlaydi.',
       volume: 'Ovoz balandligi', vibration: 'Vibratsiya',
       rankSaveFail: 'Natija saqlanmadi. Telegram orqali qayta oching.', rankLoading: 'Yuklanmoqda...', rankMine: 'Oxirgi saqlangan o\u2018rningiz: ', rankTop: 'Top 100',
@@ -352,6 +400,20 @@ canvas { display: block; width: 100%; height: 100%; }
     { n: 'Spectrum', h: null, st: 18,  sw: 0,  s: 80,  l: 58, lw: 0,  bg: [38, 40, 48, 72] },
     { n: 'Midnight', h: 235,  st: 0,   sw: 20, s: 70,  l: 42, lw: 0,  bg: [45, 10, 55, 24] }
   ];
+
+
+  var rareNames = ['Pixel Moss','Pixel Ember','Pixel Ice','Dollar Grid','Mint Notes','Gold Notes','Brick Clay','Ocean Tiles','Amethyst Grid','Copper Blocks'];
+  var rareHues = [115,15,195,135,155,45,22,210,275,30];
+  var epicNames = ['Glass Prism','Neon Circuit','Cyber Violet','Solar Glass','Aqua Laser','Crimson LED','Polar Prism','Magenta Grid','Aurora Glass','Spectrum Core'];
+  var epicHues = [190,165,275,42,185,350,205,315,145,265];
+  rareNames.forEach(function(n,i) {
+    SKINS.push({n:n,h:rareHues[i],st:0,sw:0,s:55,l:48,lw:0,bg:[35,20,42,38],fx:'rare',pattern:i});
+  });
+  epicNames.forEach(function(n,i) {
+    SKINS.push({n:n,h:epicHues[i],st:i===0||i===9?8:0,sw:0,s:85,l:48,lw:5,bg:[45,8,50,19],fx:'epic',pattern:i});
+  });
+  function tierOf(i) { return i <= 20 ? 'common' : i <= 30 ? 'rare' : 'epic'; }
+  function skinPrice(i) { return i <= 20 ? 100 : i <= 30 ? 250 : 500; }
 
   /* ---------- saved data ---------- */
   function load(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
@@ -461,13 +523,66 @@ canvas { display: block; width: 100%; height: 100%; }
     ctx.fill();
   }
 
-  // one box: centre (cx,cz), size (w,d), vertical range y0..y1, colour from block index i
+
+  function decoratedFace(pts, color, h, i, face) {
+    poly(pts, color);
+    if (skin.fx === 'epic') {
+      var shine = ctx.createLinearGradient(pts[0][0], pts[0][1], pts[2][0], pts[2][1]);
+      shine.addColorStop(0,'rgba(255,255,255,.52)');
+      shine.addColorStop(.35,'rgba(255,255,255,.08)');
+      shine.addColorStop(.55,'rgba(255,255,255,.24)');
+      shine.addColorStop(1,'rgba(0,0,0,.25)');
+      poly(pts,shine);
+    }
+    if (!skin.fx) return;
+    var a=pts[0], b=pts[1], c=pts[3];
+    function point(u,v) { return [a[0]+(b[0]-a[0])*u+(c[0]-a[0])*v, a[1]+(b[1]-a[1])*u+(c[1]-a[1])*v]; }
+    function line(u,v,x,y) {
+      var p=point(u,v), q=point(x,y);
+      ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); ctx.stroke();
+    }
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(a[0],a[1]);
+    pts.slice(1).forEach(function(p){ctx.lineTo(p[0],p[1]);}); ctx.closePath(); ctx.clip();
+    if (skin.fx==='rare') {
+      ctx.strokeStyle='rgba(255,255,255,.32)'; ctx.lineWidth=1;
+      var mode=skin.pattern;
+      if (mode===3 || mode===4 || mode===5) {
+        line(.07,.12,.93,.12); line(.07,.88,.93,.88);
+        ctx.transform(b[0]-a[0],b[1]-a[1],c[0]-a[0],c[1]-a[1],a[0],a[1]);
+        ctx.fillStyle='rgba(255,255,225,.65)'; ctx.font='bold .65px monospace';
+        ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(mode===5?'$':mode===4?'€':'$',.5,.52);
+      } else {
+        var n=mode%2?5:7;
+        for(var row=0;row<n;row++) for(var col=0;col<n;col++) {
+          var v=((row*17+col*11+mode*7) % 13)/13;
+          var u=col/n, w=row/n, d=1/n;
+          var tile=[point(u,w),point(u+d,w),point(u+d,w+d),point(u,w+d)];
+          poly(tile, v>.55 ? 'rgba(255,255,255,'+(v*.24)+')' : 'rgba(0,0,0,'+((1-v)*.23)+')');
+        }
+        ctx.strokeStyle='rgba(255,255,255,.25)';
+        for(var k=1;k<n;k++) {
+          line(k/n,0,k/n,1);
+          line(0,k/n,1,k/n);
+        }
+        if(mode%3===0) { line(0,0,1,1); line(1,0,0,1); }
+      }
+    } else {
+      ctx.strokeStyle=hsl((h+25)%360,100,76);
+      ctx.shadowColor=hsl(h,100,65); ctx.shadowBlur=9; ctx.lineWidth=1.5;
+      line(.04,.08,.96,.08); line(.04,.92,.96,.92);
+      if(face===2) { line(.06,.05,.06,.95); line(.94,.05,.94,.95); }
+      if(skin.pattern%3===1) { line(.2,.25,.75,.25); line(.75,.25,.75,.7); }
+      if(skin.pattern%3===2) { line(.2,.2,.8,.8); }
+    }
+    ctx.restore();
+  }
   function box(cx, cz, w, d, y0, y1, i) {
-    var x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
-    var h = hueOf(i), l = lightOf(i), s = skin.s;
-    poly([proj(x0, z1, y1), proj(x1, z1, y1), proj(x1, z1, y0), proj(x0, z1, y0)], hsl(h, s, l - 16));
-    poly([proj(x1, z0, y1), proj(x1, z1, y1), proj(x1, z1, y0), proj(x1, z0, y0)], hsl(h, s, l - 6));
-    poly([proj(x0, z0, y1), proj(x1, z0, y1), proj(x1, z1, y1), proj(x0, z1, y1)], hsl(h, s, l + 8));
+    var x0=cx-w/2,x1=cx+w/2,z0=cz-d/2,z1=cz+d/2;
+    var h=hueOf(i),l=lightOf(i),s=skin.s;
+    decoratedFace([proj(x0,z1,y1),proj(x1,z1,y1),proj(x1,z1,y0),proj(x0,z1,y0)],hsl(h,s,l-16),h,i,0);
+    decoratedFace([proj(x1,z0,y1),proj(x1,z1,y1),proj(x1,z1,y0),proj(x1,z0,y0)],hsl(h,s,l-6),h,i,1);
+    decoratedFace([proj(x0,z0,y1),proj(x1,z0,y1),proj(x1,z1,y1),proj(x0,z1,y1)],hsl(h,s,l+8),h,i,2);
   }
 
   function topOutline(b, level, grow, alpha, lw) {
@@ -722,16 +837,49 @@ canvas { display: block; width: 100%; height: 100%; }
     return 'linear-gradient(90deg,' + stops.join(',') + ')';
   }
 
+  function drawPreview(canvas,sk,idx) {
+    var c=canvas.getContext('2d'), h=sk.h;
+    var bg=c.createLinearGradient(0,0,0,90); bg.addColorStop(0,'#101827'); bg.addColorStop(1,hsl(h,45,22));
+    c.fillStyle=bg; c.fillRect(0,0,140,90);
+    function face(pts,l) {
+      c.beginPath(); c.moveTo(pts[0][0],pts[0][1]);
+      pts.slice(1).forEach(function(p){c.lineTo(p[0],p[1]);}); c.closePath();
+      c.fillStyle=hsl(h,sk.s,l); c.fill();
+      c.save(); c.clip();
+      c.strokeStyle=sk.fx==='epic'?hsl(h,100,77):'rgba(255,255,255,.35)';
+      c.lineWidth=sk.fx==='epic'?1.5:1;
+      if(sk.fx==='epic'){c.shadowColor=hsl(h,100,65);c.shadowBlur=8;}
+      for(var k=0;k<12;k++) {
+        c.beginPath(); c.moveTo(k*15-40,0); c.lineTo(k*15+55,90); c.stroke();
+        if(sk.fx==='rare'){c.beginPath();c.moveTo(k*15+50,0);c.lineTo(k*15-45,90);c.stroke();}
+      }
+      c.restore();
+    }
+    face([[22,37],[70,60],[70,80],[22,57]],sk.l-16);
+    face([[70,60],[118,37],[118,57],[70,80]],sk.l-6);
+    face([[70,14],[118,37],[70,60],[22,37]],sk.l+8);
+  }
+  var activeTier = 'common';
+  function renderTiers() {
+    var tabs=document.getElementById('tierTabs'); tabs.textContent='';
+    ['common','rare','epic'].forEach(function(tier) {
+      var b=document.createElement('button'); b.type='button'; b.dataset.tier=tier;
+      b.textContent=tier.charAt(0).toUpperCase()+tier.slice(1);
+      b.setAttribute('role','tab'); b.setAttribute('aria-selected',String(activeTier===tier));
+      b.addEventListener('click',function(){activeTier=tier; pending=-1; renderTiers(); renderGrid();});
+      tabs.appendChild(b);
+    });
+  }
   function updateBuyBar() {
     if (pending < 0 || isOwned(pending)) { buyBar.hidden = true; return; }
     buyBar.hidden = false;
-    buyText.textContent = SKINS[pending].n + ' \u00b7 ' + PRICE + ' ' + T('coinN');
-    if (coins >= PRICE) {
+    buyText.textContent = SKINS[pending].n + ' \u00b7 ' + skinPrice(pending) + ' ' + T('coinN');
+    if (coins >= skinPrice(pending)) {
       buyBtn.disabled = false;
       buyBtn.textContent = T('unlock');
     } else {
       buyBtn.disabled = true;
-      buyBtn.textContent = T('need')(PRICE - coins);
+      buyBtn.textContent = T('need')(skinPrice(pending) - coins);
     }
   }
 
@@ -739,6 +887,7 @@ canvas { display: block; width: 100%; height: 100%; }
     var st = grid.scrollTop;
     grid.innerHTML = '';
     SKINS.forEach(function (sk, idx) {
+      if (tierOf(idx) !== activeTier) return;
       var own = isOwned(idx);
       var b = document.createElement('button');
       b.type = 'button';
@@ -748,6 +897,10 @@ canvas { display: block; width: 100%; height: 100%; }
       var sw = document.createElement('div');
       sw.className = 'swatch';
       sw.style.background = swatchBg(sk);
+      if (sk.fx) {
+        var preview=document.createElement('canvas'); preview.width=140; preview.height=90;
+        drawPreview(preview,sk,idx); sw.appendChild(preview);
+      }
       if (!own) {
         var lk = document.createElement('div');
         lk.className = 'lock';
@@ -760,7 +913,7 @@ canvas { display: block; width: 100%; height: 100%; }
       tag.className = 'tag';
       if (idx === skinIdx) tag.textContent = T('inUse');
       else if (own) tag.textContent = T('owned');
-      else tag.innerHTML = '<i class="coin sm"></i>' + PRICE;
+      else tag.innerHTML = '<i class="coin sm"></i>' + skinPrice(idx);
       b.appendChild(sw);
       b.appendChild(nm);
       b.appendChild(tag);
@@ -777,7 +930,7 @@ canvas { display: block; width: 100%; height: 100%; }
     queueEvent({kind:'equip', skin:idx});
     save('stack2-skin', idx);
     if (skin.h == null) hueBase = Math.floor(Math.random() * 360);
-    skinBtn.textContent = T('skins') + ' \u00b7 ' + skin.n;
+    skinBtn.textContent = T('skins');
   }
 
   function onCell(idx) {
@@ -793,9 +946,9 @@ canvas { display: block; width: 100%; height: 100%; }
   }
 
   function buy() {
-    if (pending < 0 || isOwned(pending) || coins < PRICE) return;
+    if (pending < 0 || isOwned(pending) || coins < skinPrice(pending)) return;
     queueEvent({kind:'buy', skin:pending});
-    coins -= PRICE;
+    coins -= skinPrice(pending);
     owned.push(pending);
     save('stack-coins', coins);
     save('stack2-owned', JSON.stringify(owned));
@@ -808,6 +961,8 @@ canvas { display: block; width: 100%; height: 100%; }
   }
 
   function openPanel() {
+    activeTier = tierOf(skinIdx);
+    renderTiers();
     pending = -1;
     updateCoinsUI(false);
     renderGrid();
@@ -898,7 +1053,7 @@ canvas { display: block; width: 100%; height: 100%; }
     save('stack-coins', coins); save('stack-best', best);
     save('stack2-owned', JSON.stringify(owned)); save('stack2-skin', skinIdx);
     bestEl.textContent = best;
-    skinBtn.textContent = T('skins') + ' · ' + skin.n;
+    skinBtn.textContent = T('skins');
     updateCoinsUI(false);
   }
   async function syncProfile() {
@@ -1016,6 +1171,28 @@ canvas { display: block; width: 100%; height: 100%; }
     window.addEventListener('keydown', function(e) { if (e.code === 'Escape' && !sheet.hidden) close(); });
   }
   bindSheet('settingsBtn', 'settingsPanel', 'settingsClose');
+  document.getElementById('languageToggle').addEventListener('click', function() {
+    var el = document.getElementById('languageChoices'); el.hidden = !el.hidden;
+  });
+  document.getElementById('helpToggle').addEventListener('click', function() {
+    var el = document.getElementById('helpText'); el.hidden = !el.hidden;
+  });
+  var vibrationToggle = document.getElementById('vibrateToggle');
+  vibrationToggle.addEventListener('click', function(e) {
+    e.preventDefault();
+    var input = document.getElementById('vibration');
+    input.checked = !input.checked;
+    input.dispatchEvent(new Event('change'));
+    vibrationToggle.setAttribute('aria-pressed', String(input.checked));
+  });
+  vibrationToggle.setAttribute('aria-pressed', String(vibrationOn));
+  var soundToggle = document.getElementById('soundToggle');
+  soundToggle.setAttribute('aria-pressed', String(!muted));
+  soundToggle.addEventListener('click', function() {
+    muted = !muted; save('stack-mute', muted ? '1' : '0');
+    soundToggle.setAttribute('aria-pressed', String(!muted)); updateMuteUI();
+    if (!muted) { ensureAudio(); sfx('place'); }
+  });
   bindSheet('missionBtn', 'missionPanel', 'missionClose', function() {
     renderMissions();
     if (cloud) syncProfile();
@@ -1054,7 +1231,7 @@ canvas { display: block; width: 100%; height: 100%; }
     coinsPill.setAttribute('aria-label', T('coinsLbl'));
     panel.firstElementChild.setAttribute('aria-label', T('shop'));
     document.getElementById('settingsPanel').firstElementChild.setAttribute('aria-label', T('settings'));
-    skinBtn.textContent = T('skins') + ' \u00b7 ' + skin.n;
+    skinBtn.textContent = T('skins');
     if (state === 'over') renderOver();
     else { playBtn.textContent = T('play'); subEl.textContent = T('sub'); }
     Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
