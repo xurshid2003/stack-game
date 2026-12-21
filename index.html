@@ -161,6 +161,7 @@ canvas { display: block; width: 100%; height: 100%; }
     <p id="sub">Tap to drop the block. Land it exactly to keep its size and earn a coin.</p>
     <div class="actions">
       <button class="btn play" id="playBtn" type="button">Play</button>
+      <button class="btn ghost" id="rankBtn" type="button">🏆 Reyting</button>
       <button class="btn ghost" id="skinBtn" type="button">Skins</button>
     </div>
   </div>
@@ -178,8 +179,17 @@ canvas { display: block; width: 100%; height: 100%; }
       </div>
     </div>
   </div>
+<div class="panel" id="rankPanel" hidden>
+  <div class="sheet" role="dialog" aria-label="Global reyting" style="max-height:80%;overflow:auto">
+    <div class="sheet-head">
+      <h2>🏆 Global reyting</h2>
+      <button class="btn ghost small" id="rankClose" type="button">Yopish</button>
+    </div>
+    <p id="rankStatus" role="status"></p>
+    <ol id="rankList"></ol>
+  </div>
 </div>
-
+</div>
 <script>
 (function () {
   var tg = window.Telegram && window.Telegram.WebApp;
@@ -456,6 +466,7 @@ canvas { display: block; width: 100%; height: 100%; }
 
   function endGame() {
     state = 'over';
+    submitRank(score);
     sfx('over');
     haptic('over');
     var isBest = score > best;
@@ -677,6 +688,49 @@ canvas { display: block; width: 100%; height: 100%; }
     skinBtn.focus({ preventScroll: true });
   }
 
+  var rankPanel = document.getElementById('rankPanel');
+  var rankBtn = document.getElementById('rankBtn');
+  var rankStatus = document.getElementById('rankStatus');
+  var rankList = document.getElementById('rankList');
+  var myRank = null;
+  function submitRank(value) {
+    if (!tg || !tg.initData) return;
+    fetch('/api/score', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ initData: tg.initData, score: value })
+    }).then(function (r) {
+      if (!r.ok) throw new Error('Score not saved');
+      return r.json();
+    }).then(function (data) { myRank = data.rank; }).catch(function () {
+      myRank = null;
+      if (!rankPanel.hidden) rankStatus.textContent = 'Natija saqlanmadi. Telegram orqali qayta oching.';
+    });
+  }
+  function openRank() {
+    rankPanel.hidden = false;
+    rankList.textContent = '';
+    rankStatus.textContent = 'Yuklanmoqda...';
+    fetch('/api/leaderboard').then(function (r) {
+      if (!r.ok) throw new Error('Unavailable');
+      return r.json();
+    }).then(function (data) {
+      rankStatus.textContent = myRank ? 'Oxirgi saqlangan o‘rningiz: ' + myRank :
+        (data.players.length ? 'Top 100' : 'Hozircha natijalar yo‘q.');
+      data.players.forEach(function (p) {
+        var li = document.createElement('li');
+        li.textContent = p.name + ' — ' + p.score;
+        rankList.appendChild(li);
+      });
+    }).catch(function () { rankStatus.textContent = 'Reytingni yuklab bo‘lmadi.'; });
+  }
+  function closeRank() { rankPanel.hidden = true; rankBtn.focus(); }
+  rankBtn.addEventListener('click', openRank);
+  document.getElementById('rankClose').addEventListener('click', closeRank);
+  rankPanel.addEventListener('pointerdown', function (e) { if (e.target === rankPanel) closeRank(); });
+  window.addEventListener('keydown', function (e) {
+    if (!rankPanel.hidden && e.code === 'Escape') closeRank();
+  });
+
   /* ---------- wiring ---------- */
   playBtn.addEventListener('click', function () { ensureAudio(); reset(); });
   skinBtn.addEventListener('click', openPanel);
@@ -714,3 +768,6 @@ canvas { display: block; width: 100%; height: 100%; }
 </script>
 </body>
 </html>
+
+
+
