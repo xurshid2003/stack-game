@@ -38,7 +38,8 @@ def telegram_user(raw):
             raise ValueError()
         user = json.loads(data["user"])
         uid = int(user["id"])
-        name = str(user.get("first_name", "Player"))[:64]
+        username = user.get("username")
+        name = ("@" + str(username) if username else str(user.get("first_name") or "Player"))[:64]
         return uid, name
     except (ValueError, KeyError, TypeError):
         raise web.HTTPUnauthorized(text="Open the game from Telegram")
@@ -79,4 +80,5 @@ def make_app():
 
 if __name__ == "__main__":
     web.run_app(make_app(), host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))
+
 
