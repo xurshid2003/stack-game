@@ -47,4 +47,16 @@ Botga `/start` yozing, "O'ynash" tugmasini bosing, o'yin Telegram ichida ochilad
 ## Eslatma
 
 - O'yinning eng yaxshi natijasi va tanlangan skin har bir foydalanuvchining telefonida saqlanadi. Umumiy reyting (leaderboard) hozircha yo'q, uni qo'shish uchun bot yoki server tomonida ma'lumotlar bazasi kerak bo'ladi.
-# stack-game[README.md](https://github.com/user-attachments/files/36641892/README.md)
+
+## Global reyting
+
+Reyting uchun `server.py` o‘yinni va reyting API manzillarini bir xil domenda ishlatadi.
+
+1. `pip install -r requirements.txt`
+2. `BOT_TOKEN` muhit o‘zgaruvchisini belgilang.
+3. `python server.py` ni ishga tushiring. Hostingda HTTPS manzilini sozlang.
+4. `GAME_URL` ni shu serverning HTTPS manziliga belgilang va `python bot.py` ni ishga tushiring.
+
+Server `leaderboard.sqlite3` faylida rekordlarni saqlaydi. Hostingda bu fayl uchun doimiy disk kerak. `STACK_DB` orqali fayl joyini o‘zgartirish mumkin. Bitta server nusxasini ishlating.
+
+Reyting Telegram orqali ochilgan o‘yindan natija oladi. Ball o‘yin qurilmasidan yuboriladi, shu sababli soxta ball yuborish imkoniyati mavjud. Musobaqa uchun o‘yin natijasini serverda tekshirish kerak.
