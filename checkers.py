@@ -11,6 +11,7 @@ import random
 import sqlite3
 import time
 from contextlib import closing
+from urllib.parse import parse_qsl
 
 import aiohttp
 from aiohttp import WSMsgType, web
@@ -22,6 +23,9 @@ RATED_FROM = 8            # shorter games do not change the rating
 KEEP_ROOMS = 7 * 86400
 REWARDS = (10, 15, 20)    # game money for beating the computer: easy, medium, hard
 PRICES = (0,) + (100,) * 5 + (250,) * 5 + (500,) * 5   # skin 0 is free; boards and pieces cost the same
+STICKERS = 12             # how many stickers shashka.html draws
+CHAT_KEEP = 40
+VOICE_PACKET = 640        # bytes: 40 ms of speech, 16 kHz, 8-bit mu-law
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 BOT_USERNAME = os.environ.get("BOT_USERNAME", "Fox_games_uz_bot")
 
@@ -116,6 +120,15 @@ def play(b, move):
     b[path[-1]] = piece
 
 
+def photo_of(init_data):
+    """Profile picture from Telegram's signed data. Call only after the data has been checked."""
+    try:
+        url = json.loads(dict(parse_qsl(init_data))["user"]).get("photo_url")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return url if isinstance(url, str) and url.startswith("https://") and len(url) < 400 else None
+
+
 def beat_computer(win):
     """Replays a finished game against the computer: every move must be legal and the player must win."""
     moves, me = win.get("moves"), win.get("me")
@@ -170,6 +183,7 @@ class Club:
         self.away = {}       # (code, uid) -> when the player went offline
         self.boot = time.time()
         self.jobs = set()
+        self.busy = set()    # sockets that are still sending the previous piece of speech
         with closing(sqlite3.connect(db)) as con, con:
             con.execute("CREATE TABLE IF NOT EXISTS checkers_rooms (code TEXT PRIMARY KEY, u1 INTEGER NOT NULL, u2 INTEGER, done INTEGER NOT NULL, updated REAL NOT NULL, data TEXT NOT NULL)")
             con.execute("CREATE TABLE IF NOT EXISTS checkers_ratings (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, rating INTEGER NOT NULL, wins INTEGER NOT NULL, losses INTEGER NOT NULL, draws INTEGER NOT NULL)")
@@ -198,7 +212,15 @@ class Club:
                               (uid, uid, time.time() - KEEP_ROOMS)).fetchone()
         return row
 
-    def create(self, uid, name, lang):
+    def info(self, player):
+        """What the other player may see: picture, rating and game money."""
+        with closing(sqlite3.connect(self.db)) as con:
+            r = con.execute("SELECT rating, wins, losses, draws FROM checkers_ratings WHERE user_id=?", (player["id"],)).fetchone() or (1000, 0, 0, 0)
+            w = con.execute("SELECT data FROM checkers_wallets WHERE user_id=?", (player["id"],)).fetchone()
+        return {"name": player["name"], "photo": player.get("photo"), "rating": r[0], "wins": r[1], "losses": r[2], "draws": r[3],
+                "money": json.loads(w[0])["money"] if w else 0}
+
+    def create(self, uid, name, lang, photo):
         with closing(sqlite3.connect(self.db)) as con, con:
             con.execute("DELETE FROM checkers_rooms WHERE updated<?", (time.time() - KEEP_ROOMS,))
             waiting = con.execute("SELECT code FROM checkers_rooms WHERE u1=? AND u2 IS NULL", (uid,)).fetchone()
@@ -207,7 +229,7 @@ class Club:
         if waiting:
             return self.room(waiting[0])
         code = "".join(random.SystemRandom().choice(ALPHABET) for _ in range(6))
-        room = {"code": code, "players": [{"id": uid, "name": name, "lang": lang}], "white": random.randrange(2)}
+        room = {"code": code, "players": [{"id": uid, "name": name, "lang": lang, "photo": photo}], "white": random.randrange(2)}
         new_game(room)
         self.rooms[code] = room
         self.save(room)
@@ -258,7 +280,7 @@ class Club:
     def view(self, room, seat):
         out = {k: room[k] for k in ("code", "board", "turn", "n", "last", "result", "reason")}
         me, foe = room["players"][seat], room["players"][1 - seat] if len(room["players"]) > 1 else None
-        out.update(t="state", you=self.color(room, seat), me=me["name"], foe=foe and foe["name"],
+        out.update(t="state", you=self.color(room, seat), me=self.info(me), foe=foe and self.info(foe),
                    away=self.offline_for(room, 1 - seat) if foe else 0, foeOnline=self.online(room, 1 - seat),
                    claimAfter=CLAIM_AFTER, draw=None if room["draw"] is None else "me" if room["draw"] == seat else "foe",
                    rematch=["me" if s == seat else "foe" for s in room["rematch"]],
@@ -273,6 +295,46 @@ class Club:
                     await ws.send_json(message)
                 except (ConnectionError, RuntimeError):
                     pass
+
+    def others(self, room, uid):
+        return [ws for u, group in self.sockets.get(room["code"], {}).items() if u != uid for ws in group]
+
+    async def pass_on(self, room, uid, message):
+        for ws in self.others(room, uid):
+            try:
+                await ws.send_json(message)
+            except (ConnectionError, RuntimeError):
+                pass
+
+    def say(self, room, seat, m):
+        """Adds a chat message; returns it, or None when it is empty or wrong."""
+        sticker, text = m.get("sticker"), m.get("text")
+        if type(sticker) is int and 0 <= sticker < STICKERS:
+            line = {"seat": seat, "sticker": sticker}
+        elif isinstance(text, str) and "".join(c for c in text if c.isprintable()).strip():
+            line = {"seat": seat, "text": "".join(c for c in text if c.isprintable() or c == "\u200d").strip()[:200]}
+        else:
+            return None
+        room["chat"] = (room.get("chat", []) + [line])[-CHAT_KEEP:]
+        return line
+
+    def speech(self, room, uid, data):
+        """Passes speech on. A slow connection skips pieces instead of falling behind."""
+        for ws in self.others(room, uid):
+            if ws in self.busy:
+                continue
+            self.busy.add(ws)
+
+            async def send(ws=ws):
+                try:
+                    await ws.send_bytes(data)
+                except (ConnectionError, RuntimeError):
+                    pass
+                finally:
+                    self.busy.discard(ws)
+            job = asyncio.create_task(send())
+            self.jobs.add(job)
+            job.add_done_callback(self.jobs.discard)
 
     def notify(self, room, seat, guest):
         """The host may have closed the game while waiting: call them back through the bot."""
@@ -298,10 +360,17 @@ class Club:
 
     # ---- connection
     async def socket(self, request):
-        ws = web.WebSocketResponse(heartbeat=20, max_msg_size=8192)
+        ws = web.WebSocketResponse(heartbeat=20, max_msg_size=8192, compress=False)
         await ws.prepare(request)
-        uid = name = room = None
+        uid = name = room = photo = None
         lang = "en"
+        said, heard = [], []     # times of the latest messages and pieces of speech, against flooding
+
+        def often(times, limit, seconds):
+            now = time.monotonic()
+            times[:] = [t for t in times if now - t < seconds]
+            times.append(now)
+            return len(times) > limit
 
         def leave():
             if not room:
@@ -325,10 +394,18 @@ class Club:
             room = target
             self.sockets.setdefault(room["code"], {}).setdefault(uid, set()).add(ws)
             self.away.pop((room["code"], uid), None)
+            player = room["players"][self.seat(room, uid)]
+            player["name"], player["photo"] = name, photo
+            seat = self.seat(room, uid)
+            await ws.send_json({"t": "chat", "code": room["code"], "log": [dict(c, me=c["seat"] == seat) for c in room.get("chat", [])]})
             await self.tell(room)
 
         try:
             async for msg in ws:
+                if msg.type == WSMsgType.BINARY:
+                    if room and len(msg.data) == VOICE_PACKET and not often(heard, 60, 2):
+                        self.speech(room, uid, msg.data)
+                    continue
                 if msg.type != WSMsgType.TEXT:
                     continue
                 try:
@@ -345,6 +422,7 @@ class Club:
                     except web.HTTPException:
                         await ws.send_json({"t": "error", "code": "auth"})
                         break
+                    photo = photo_of(str(m.get("initData", "")))
                     lang = m.get("lang") if m.get("lang") in ("uz", "ru", "en") else "en"
                     last = self.unfinished(uid)
                     await ws.send_json({"t": "hello", "resume": last and {"room": last[0], "waiting": last[1] is None}, "bot": BOT_USERNAME})
@@ -352,7 +430,7 @@ class Club:
                 if uid is None:
                     continue
                 if kind == "create":
-                    await enter(self.create(uid, name, lang))
+                    await enter(self.create(uid, name, lang, photo))
                 elif kind == "join":
                     target = self.room(str(m.get("room", "")).strip().upper()[:12])
                     if not target:
@@ -362,7 +440,7 @@ class Club:
                         if len(target["players"]) > 1:
                             await ws.send_json({"t": "error", "code": "full"})
                             continue
-                        target["players"].append({"id": uid, "name": name, "lang": lang})
+                        target["players"].append({"id": uid, "name": name, "lang": lang, "photo": photo})
                         self.save(target)
                         if not self.online(target, 0):
                             self.notify(target, 0, name)
@@ -378,6 +456,14 @@ class Club:
                                 con.execute("DELETE FROM checkers_rooms WHERE code=?", (old["code"],))
                         else:
                             await self.tell(old)
+                    elif kind == "say":
+                        line = None if len(room["players"]) < 2 or often(said, 6, 5) else self.say(room, self.seat(room, uid), m)
+                        if line:
+                            self.save(room)
+                            await ws.send_json(dict(line, t="say", me=True))
+                            await self.pass_on(room, uid, dict(line, t="say", me=False))
+                    elif kind == "mic":
+                        await self.pass_on(room, uid, {"t": "mic", "on": m.get("on") is True})
                     elif self.act(room, uid, kind, m):
                         self.save(room)
                         await self.tell(room)
@@ -433,7 +519,7 @@ class Club:
         """Game money and skins: pays for wins, then buys or puts on one skin."""
         try:
             body = await request.json()
-            uid, _ = self.auth(str(body.get("initData", "")))
+            uid, name = self.auth(str(body.get("initData", "")))
             wins, kind, skin, action = body.get("wins", []), body.get("kind"), body.get("skin"), body.get("action")
             if not isinstance(wins, list) or len(wins) > 5:
                 raise ValueError("Invalid wins")
@@ -464,7 +550,7 @@ class Club:
                 if not error:
                     w["on"][kind] = skin
             con.execute("INSERT OR REPLACE INTO checkers_wallets VALUES (?, ?)", (uid, json.dumps(w)))
-        return web.json_response({"wallet": w, "error": error})
+        return web.json_response({"wallet": w, "error": error, "me": self.info({"id": uid, "name": name, "photo": photo_of(body["initData"])})})
 
     async def ranking(self, request):
         with closing(sqlite3.connect(self.db)) as con:
