@@ -79,3 +79,7 @@ Russian draughts at `/shashka`: with a friend by invitation link, against the co
 Beating the computer pays game money (10, 15 or 20). `checkers.py` replays the game before paying. Boards and pieces cost 100, 250 or 500; prices are in `PRICES` in `checkers.py` and `PRICE` in `shashka.html`, and must match.
 
 During a game with a friend there is a chat (text, emoji, stickers drawn in `shashka.html`) and voice. Speech goes through the game server as small 16 kHz pieces (about 1 MB a minute per speaker) and is never stored; the last 40 chat messages are kept with the room for 7 days.
+
+## Dengiz jangi
+
+Battleship at `/dengiz` (`dengiz.html`, `battleship.py`): with a friend by link (`?start=dj_CODE`), with a random online opponent, or against the computer. `battleship.Fleet` extends `checkers.Club`, so rooms, chat, voice and ratings are shared code. The server never sends hidden ships. Beating the computer pays into the same game money as Shashka. The chat, sticker and voice code in `dengiz.html` is a copy of the one in `shashka.html`: change both.

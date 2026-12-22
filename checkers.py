@@ -176,6 +176,22 @@ def make_move(room, path):
 
 
 class Club:
+    """Rooms for two with chat, voice and ratings. battleship.py builds on the same class."""
+    prefix = "checkers_"     # database tables of this game
+    page = "shashka"
+    invited = {"uz": ("{} shashka o‘yiningizga qo‘shildi!", "O‘yinga qaytish"),
+               "ru": ("{} присоединился к твоей партии в шашки!", "Вернуться в игру"),
+               "en": ("{} joined your checkers game!", "Back to the game")}
+
+    def q(self, sql):
+        return sql.replace("checkers_", self.prefix)
+
+    def allowed(self, uid, kind, m):
+        return True
+
+    def after(self, room):
+        """Called after every change of a room; a computer opponent moves from here."""
+
     def __init__(self, db, auth):
         self.db, self.auth = db, auth
         self.rooms = {}      # code -> room
@@ -185,8 +201,8 @@ class Club:
         self.jobs = set()
         self.busy = set()    # sockets that are still sending the previous piece of speech
         with closing(sqlite3.connect(db)) as con, con:
-            con.execute("CREATE TABLE IF NOT EXISTS checkers_rooms (code TEXT PRIMARY KEY, u1 INTEGER NOT NULL, u2 INTEGER, done INTEGER NOT NULL, updated REAL NOT NULL, data TEXT NOT NULL)")
-            con.execute("CREATE TABLE IF NOT EXISTS checkers_ratings (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, rating INTEGER NOT NULL, wins INTEGER NOT NULL, losses INTEGER NOT NULL, draws INTEGER NOT NULL)")
+            con.execute(self.q("CREATE TABLE IF NOT EXISTS checkers_rooms (code TEXT PRIMARY KEY, u1 INTEGER NOT NULL, u2 INTEGER, done INTEGER NOT NULL, updated REAL NOT NULL, data TEXT NOT NULL)"))
+            con.execute(self.q("CREATE TABLE IF NOT EXISTS checkers_ratings (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, rating INTEGER NOT NULL, wins INTEGER NOT NULL, losses INTEGER NOT NULL, draws INTEGER NOT NULL)"))
             con.execute("CREATE TABLE IF NOT EXISTS checkers_wallets (user_id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
             con.execute("CREATE TABLE IF NOT EXISTS checkers_wins (user_id INTEGER NOT NULL, game TEXT NOT NULL, PRIMARY KEY(user_id, game))")
 
@@ -194,13 +210,13 @@ class Club:
     def save(self, room):
         p = room["players"]
         with closing(sqlite3.connect(self.db)) as con, con:
-            con.execute("INSERT OR REPLACE INTO checkers_rooms VALUES (?, ?, ?, ?, ?, ?)",
+            con.execute(self.q("INSERT OR REPLACE INTO checkers_rooms VALUES (?, ?, ?, ?, ?, ?)"),
                         (room["code"], p[0]["id"], p[1]["id"] if len(p) > 1 else None, int(room["result"] is not None), time.time(), json.dumps(room)))
 
     def room(self, code):
         if code not in self.rooms:
             with closing(sqlite3.connect(self.db)) as con:
-                row = con.execute("SELECT data FROM checkers_rooms WHERE code=?", (code,)).fetchone()
+                row = con.execute(self.q("SELECT data FROM checkers_rooms WHERE code=?"), (code,)).fetchone()
             if not row:
                 return None
             self.rooms[code] = json.loads(row[0])
@@ -208,22 +224,22 @@ class Club:
 
     def unfinished(self, uid):
         with closing(sqlite3.connect(self.db)) as con:
-            row = con.execute("SELECT code, u2 FROM checkers_rooms WHERE done=0 AND (u1=? OR u2=?) AND updated>? ORDER BY u2 IS NULL, updated DESC LIMIT 1",
+            row = con.execute(self.q("SELECT code, u2 FROM checkers_rooms WHERE done=0 AND (u1=? OR u2=?) AND updated>? ORDER BY u2 IS NULL, updated DESC LIMIT 1"),
                               (uid, uid, time.time() - KEEP_ROOMS)).fetchone()
         return row
 
     def info(self, player):
         """What the other player may see: picture, rating and game money."""
         with closing(sqlite3.connect(self.db)) as con:
-            r = con.execute("SELECT rating, wins, losses, draws FROM checkers_ratings WHERE user_id=?", (player["id"],)).fetchone() or (1000, 0, 0, 0)
+            r = con.execute(self.q("SELECT rating, wins, losses, draws FROM checkers_ratings WHERE user_id=?"), (player["id"],)).fetchone() or (1000, 0, 0, 0)
             w = con.execute("SELECT data FROM checkers_wallets WHERE user_id=?", (player["id"],)).fetchone()
         return {"name": player["name"], "photo": player.get("photo"), "rating": r[0], "wins": r[1], "losses": r[2], "draws": r[3],
                 "money": json.loads(w[0])["money"] if w else 0}
 
-    def create(self, uid, name, lang, photo):
+    def create(self, uid, name, lang, photo, m):
         with closing(sqlite3.connect(self.db)) as con, con:
-            con.execute("DELETE FROM checkers_rooms WHERE updated<?", (time.time() - KEEP_ROOMS,))
-            waiting = con.execute("SELECT code FROM checkers_rooms WHERE u1=? AND u2 IS NULL", (uid,)).fetchone()
+            con.execute(self.q("DELETE FROM checkers_rooms WHERE updated<?"), (time.time() - KEEP_ROOMS,))
+            waiting = con.execute(self.q("SELECT code FROM checkers_rooms WHERE u1=? AND u2 IS NULL"), (uid,)).fetchone()
         for code in [c for c in self.rooms if not self.sockets.get(c)]:
             del self.rooms[code]
         if waiting:
@@ -245,15 +261,24 @@ class Club:
         with closing(sqlite3.connect(self.db)) as con, con:
             old = []
             for q in p:
-                row = con.execute("SELECT rating FROM checkers_ratings WHERE user_id=?", (q["id"],)).fetchone()
+                row = con.execute(self.q("SELECT rating FROM checkers_ratings WHERE user_id=?"), (q["id"],)).fetchone()
                 old.append(row[0] if row else 1000)
             gain = round(32 * (score - 1 / (1 + 10 ** ((old[1] - old[0]) / 400))))
             room["delta"] = [gain, -gain]
             for i, q in enumerate(p):
                 s = score if i == 0 else 1 - score
                 new = max(100, old[i] + room["delta"][i])
-                con.execute("INSERT INTO checkers_ratings VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET name=excluded.name, rating=excluded.rating, wins=wins+excluded.wins, losses=losses+excluded.losses, draws=draws+excluded.draws",
+                con.execute(self.q("INSERT INTO checkers_ratings VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET name=excluded.name, rating=excluded.rating, wins=wins+excluded.wins, losses=losses+excluded.losses, draws=draws+excluded.draws"),
                             (q["id"], q["name"], new, int(s == 1), int(s == 0), int(s == 0.5)))
+
+    def pay(self, uid, amount):
+        """Game money is shared by all the games of this server."""
+        with closing(sqlite3.connect(self.db)) as con, con:
+            con.execute("BEGIN IMMEDIATE")
+            row = con.execute("SELECT data FROM checkers_wallets WHERE user_id=?", (uid,)).fetchone()
+            w = json.loads(row[0]) if row else {"money": 0, "owned": {"board": [0], "piece": [0]}, "on": {"board": 0, "piece": 0}}
+            w["money"] += amount
+            con.execute("INSERT OR REPLACE INTO checkers_wallets VALUES (?, ?)", (uid, json.dumps(w)))
 
     def finish(self, room, result, reason):
         room["result"], room["reason"], room["draw"] = result, reason, None
@@ -342,11 +367,9 @@ class Club:
         if not token or not domain:
             return
         p = room["players"][seat]
-        text, button = {"uz": (f"{guest} shashka o‘yiningizga qo‘shildi!", "O‘yinga qaytish"),
-                        "ru": (f"{guest} присоединился к твоей партии в шашки!", "Вернуться в игру")}.get(
-            p.get("lang"), (f"{guest} joined your checkers game!", "Back to the game"))
-        body = {"chat_id": p["id"], "text": text, "reply_markup": {"inline_keyboard": [[
-            {"text": button, "web_app": {"url": f"https://{domain}/shashka?room={room['code']}"}}]]}}
+        text, button = self.invited.get(p.get("lang"), self.invited["en"])
+        body = {"chat_id": p["id"], "text": text.format(guest), "reply_markup": {"inline_keyboard": [[
+            {"text": button, "web_app": {"url": f"https://{domain}/{self.page}?room={room['code']}"}}]]}}
 
         async def send():
             try:
@@ -425,14 +448,16 @@ class Club:
                     photo = photo_of(str(m.get("initData", "")))
                     lang = m.get("lang") if m.get("lang") in ("uz", "ru", "en") else "en"
                     last = self.unfinished(uid)
-                    await ws.send_json({"t": "hello", "resume": last and {"room": last[0], "waiting": last[1] is None}, "bot": BOT_USERNAME})
+                    await ws.send_json({"t": "hello", "resume": last and {"room": last[0], "waiting": last[1] is None}, "bot": BOT_USERNAME,
+                                        "me": self.info({"id": uid, "name": name, "photo": photo})})
                     continue
                 if uid is None:
                     continue
-                if kind == "create":
-                    await enter(self.create(uid, name, lang, photo))
-                elif kind == "join":
-                    target = self.room(str(m.get("room", "")).strip().upper()[:12])
+                if kind in ("create", "find", "join"):
+                    if not self.allowed(uid, kind, m):
+                        await ws.send_json({"t": "error", "code": "auth"})
+                        continue
+                    target = self.room(str(m.get("room", "")).strip().upper()[:12]) if kind == "join" else self.create(uid, name, lang, photo, m)
                     if not target:
                         await ws.send_json({"t": "error", "code": "missing"})
                         continue
@@ -445,6 +470,7 @@ class Club:
                         if not self.online(target, 0):
                             self.notify(target, 0, name)
                     await enter(target)
+                    self.after(target)
                 elif room:
                     if kind == "leave":
                         old = room
@@ -453,7 +479,7 @@ class Club:
                         if len(old["players"]) == 1:
                             self.rooms.pop(old["code"], None)
                             with closing(sqlite3.connect(self.db)) as con, con:
-                                con.execute("DELETE FROM checkers_rooms WHERE code=?", (old["code"],))
+                                con.execute(self.q("DELETE FROM checkers_rooms WHERE code=?"), (old["code"],))
                         else:
                             await self.tell(old)
                     elif kind == "say":
@@ -467,6 +493,7 @@ class Club:
                     elif self.act(room, uid, kind, m):
                         self.save(room)
                         await self.tell(room)
+                        self.after(room)
                     else:
                         await ws.send_json(self.view(room, self.seat(room, uid)))
         finally:
@@ -554,7 +581,7 @@ class Club:
 
     async def ranking(self, request):
         with closing(sqlite3.connect(self.db)) as con:
-            rows = con.execute("SELECT name, rating, wins, losses, draws FROM checkers_ratings ORDER BY rating DESC, wins DESC, user_id LIMIT 100").fetchall()
+            rows = con.execute(self.q("SELECT name, rating, wins, losses, draws FROM checkers_ratings ORDER BY rating DESC, wins DESC, user_id LIMIT 100")).fetchall()
         return web.json_response({"players": [dict(zip(("name", "rating", "wins", "losses", "draws"), r)) for r in rows]})
 
 

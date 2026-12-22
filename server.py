@@ -10,6 +10,7 @@ from urllib.parse import parse_qsl
 
 from aiohttp import web
 
+import battleship
 import checkers
 
 ROOT = Path(__file__).resolve().parent
@@ -372,6 +373,7 @@ def make_app():
                     web.post("/api/catchup/store", catch_store), web.post("/api/catchup/skins", catch_skins), web.post("/api/catchup/score", catch_score), web.get("/api/catchup/leaderboard", catch_ranking),
                     web.post("/api/2048/score", tile_score), web.get("/api/2048/leaderboard", tile_ranking), web.post("/api/score", submit), web.get("/api/leaderboard", ranking), web.post("/api/profile", profile_sync)])
     checkers.setup(app, DB, telegram_user, ROOT / "shashka.html")
+    battleship.setup(app, DB, telegram_user, ROOT / "dengiz.html")
     return app
 
 

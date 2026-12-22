@@ -34,15 +34,23 @@ GAME_URL += ("&" if "?" in GAME_URL else "?") + "v=" + GAME_VERSION
 
 
 JOIN_TEXT = {
-    "uz": ("Do‘stingiz sizni shashka o‘ynashga chaqirdi!", "O‘yinga kirish"),
-    "ru": ("Друг зовёт тебя сыграть в шашки!", "Войти в игру"),
-    "en": ("Your friend invites you to a game of checkers!", "Join the game"),
+    "sh": {
+        "uz": ("Do‘stingiz sizni shashka o‘ynashga chaqirdi!", "O‘yinga kirish"),
+        "ru": ("Друг зовёт тебя сыграть в шашки!", "Войти в игру"),
+        "en": ("Your friend invites you to a game of checkers!", "Join the game"),
+    },
+    "dj": {
+        "uz": ("Do‘stingiz sizni dengiz jangiga chaqirdi!", "Jangga kirish"),
+        "ru": ("Друг вызывает тебя на морской бой!", "Вступить в бой"),
+        "en": ("Your friend challenges you to a naval battle!", "Join the battle"),
+    },
 }
+PAGES = {"sh": "shashka", "dj": "dengiz"}
 
 
-def join_keyboard(code: str, label: str) -> InlineKeyboardMarkup:
+def join_keyboard(game: str, code: str, label: str) -> InlineKeyboardMarkup:
     site = urlsplit(GAME_URL)
-    url = f"https://{site.netloc}/shashka?v={GAME_VERSION}&room={code}"
+    url = f"https://{site.netloc}/{PAGES[game]}?v={GAME_VERSION}&room={code}"
     return InlineKeyboardMarkup([[InlineKeyboardButton(label, web_app=WebAppInfo(url=url))]])
 
 
@@ -53,12 +61,12 @@ def play_keyboard() -> InlineKeyboardMarkup:
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    # t.me/<bot>?start=sh_CODE is the invitation link made by the Shashka game
-    invite = re.fullmatch(r"sh_([A-Z0-9]{6})", context.args[0]) if context.args else None
+    # t.me/<bot>?start=sh_CODE is the invitation link made by Shashka; dj_CODE is Dengiz jangi
+    invite = re.fullmatch(r"(sh|dj)_([A-Z0-9]{6})", context.args[0]) if context.args else None
     if invite:
         lang = ((update.effective_user and update.effective_user.language_code) or "en")[:2]
-        text, label = JOIN_TEXT.get(lang, JOIN_TEXT["en"])
-        await update.message.reply_text(text, reply_markup=join_keyboard(invite[1], label))
+        text, label = JOIN_TEXT[invite[1]].get(lang, JOIN_TEXT[invite[1]]["en"])
+        await update.message.reply_text(text, reply_markup=join_keyboard(invite[1], invite[2], label))
         return
     name = update.effective_user.first_name if update.effective_user else "friend"
     await update.message.reply_text(
