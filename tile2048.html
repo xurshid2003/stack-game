@@ -5,6 +5,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>2048 · Fox Game</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+/* Telegram: a finger swipe inside the game must not close or minimise the window */
+(function(){
+ var t=window.Telegram&&window.Telegram.WebApp;
+ function off(){try{if(t&&t.isVersionAtLeast&&t.isVersionAtLeast('7.7'))t.disableVerticalSwipes();}catch(e){}}
+ off();window.addEventListener('pageshow',off);document.addEventListener('visibilitychange',function(){if(!document.hidden)off();});
+ // older Telegram versions: stop the pull-down gesture in the page itself
+ var y=0,x=0;
+ document.addEventListener('touchstart',function(e){var p=e.touches[0];x=p.clientX;y=p.clientY;},{passive:true});
+ document.addEventListener('touchmove',function(e){
+  if(!e.cancelable||(e.target.tagName==='INPUT'))return;
+  if(e.touches.length>1){e.preventDefault();return;}
+  var dx=e.touches[0].clientX-x,dy=e.touches[0].clientY-y,n=e.target.nodeType===1?e.target:e.target.parentElement;
+  for(;n;n=n.parentElement){
+   var root=n===document.documentElement,s=getComputedStyle(n),v=s.overflowY,h=s.overflowX;
+   if(!root&&n!==document.body&&Math.abs(dx)>Math.abs(dy)&&n.scrollWidth>n.clientWidth+1&&(h==='auto'||h==='scroll'))return;
+   if(n!==document.body&&n.scrollHeight>n.clientHeight+1&&(v==='auto'||v==='scroll'||(root&&v!=='hidden'&&getComputedStyle(document.body).overflowY!=='hidden'))){
+    if(dy>0?n.scrollTop>0:n.scrollTop+n.clientHeight<n.scrollHeight-1)return;
+   }
+  }
+  e.preventDefault();
+ },{passive:false});
+})();
+</script>
+<style>html,body{overscroll-behavior:none}</style>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at top,#34415f,#141c30 60%,#0b1020);color:#f2f5ff;font-family:system-ui,sans-serif}
 main{width:min(480px,100%);margin:auto;padding:20px 16px max(24px,env(safe-area-inset-bottom))}
