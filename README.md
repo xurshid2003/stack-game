@@ -75,3 +75,5 @@ Catch Up is available at /catchup and from the game launcher. It has its own lea
 ## Shashka
 
 Russian draughts at `/shashka`: with a friend by invitation link, against the computer, or two players on one phone. Rules, rooms and ratings are in `checkers.py`; games are stored in the same database. The invitation link is `t.me/<bot>?start=sh_CODE`, so `bot.py` must run the same version. Set `BOT_USERNAME` on the game server if the bot is renamed.
+
+Beating the computer pays game money (10, 15 or 20). `checkers.py` replays the game before paying. Boards and pieces cost 100, 250 or 500; prices are in `PRICES` in `checkers.py` and `PRICE` in `shashka.html`, and must match.

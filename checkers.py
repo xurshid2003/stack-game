@@ -4,6 +4,7 @@ Board: list of 64 cells, row 0 at the top. 1 white man, 2 white king, -1 black m
 White starts at the bottom and moves first. A move is the list of squares the piece visits.
 """
 import asyncio
+import hashlib
 import json
 import os
 import random
@@ -19,6 +20,8 @@ CLAIM_AFTER = 90          # seconds the opponent must be offline before a win ca
 QUIET_LIMIT = 30          # plies with kings only and no captures: draw
 RATED_FROM = 8            # shorter games do not change the rating
 KEEP_ROOMS = 7 * 86400
+REWARDS = (10, 15, 20)    # game money for beating the computer: easy, medium, hard
+PRICES = (0,) + (100,) * 5 + (250,) * 5 + (500,) * 5   # skin 0 is free; boards and pieces cost the same
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 BOT_USERNAME = os.environ.get("BOT_USERNAME", "Fox_games_uz_bot")
 
@@ -113,6 +116,21 @@ def play(b, move):
     b[path[-1]] = piece
 
 
+def beat_computer(win):
+    """Replays a finished game against the computer: every move must be legal and the player must win."""
+    moves, me = win.get("moves"), win.get("me")
+    if me not in (1, -1) or not isinstance(moves, list) or not 1 <= len(moves) <= 400:
+        return False
+    b, side = start_board(), 1
+    for path in moves:
+        move = next((m for m in legal(b, side) if m[0] == path), None)
+        if not move:
+            return False
+        play(b, move)
+        side = -side
+    return side == -me and not legal(b, side)
+
+
 # ---------------------------------------------------------------- rooms
 def new_game(room):
     room.update(board=start_board(), turn=1, n=0, last=[], quiet=0, seen={}, result=None, reason="",
@@ -155,6 +173,8 @@ class Club:
         with closing(sqlite3.connect(db)) as con, con:
             con.execute("CREATE TABLE IF NOT EXISTS checkers_rooms (code TEXT PRIMARY KEY, u1 INTEGER NOT NULL, u2 INTEGER, done INTEGER NOT NULL, updated REAL NOT NULL, data TEXT NOT NULL)")
             con.execute("CREATE TABLE IF NOT EXISTS checkers_ratings (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, rating INTEGER NOT NULL, wins INTEGER NOT NULL, losses INTEGER NOT NULL, draws INTEGER NOT NULL)")
+            con.execute("CREATE TABLE IF NOT EXISTS checkers_wallets (user_id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
+            con.execute("CREATE TABLE IF NOT EXISTS checkers_wins (user_id INTEGER NOT NULL, game TEXT NOT NULL, PRIMARY KEY(user_id, game))")
 
     # ---- storage
     def save(self, room):
@@ -409,6 +429,43 @@ class Club:
             return True
         return False
 
+    async def wallet(self, request):
+        """Game money and skins: pays for wins, then buys or puts on one skin."""
+        try:
+            body = await request.json()
+            uid, _ = self.auth(str(body.get("initData", "")))
+            wins, kind, skin, action = body.get("wins", []), body.get("kind"), body.get("skin"), body.get("action")
+            if not isinstance(wins, list) or len(wins) > 5:
+                raise ValueError("Invalid wins")
+            if action is not None and (action not in ("buy", "wear") or kind not in ("board", "piece") or type(skin) is not int or not 0 <= skin < len(PRICES)):
+                raise ValueError("Invalid skin")
+            paid = [(hashlib.sha256(json.dumps([w["me"], w["moves"]]).encode()).hexdigest(), REWARDS[w["level"]]) for w in wins
+                    if isinstance(w, dict) and type(w.get("level")) is int and 0 <= w["level"] < 3 and beat_computer(w)]
+        except (ValueError, TypeError, AttributeError):
+            raise web.HTTPBadRequest(text="Invalid wallet request")
+        error = None
+        with closing(sqlite3.connect(self.db)) as con, con:
+            con.execute("BEGIN IMMEDIATE")
+            row = con.execute("SELECT data FROM checkers_wallets WHERE user_id=?", (uid,)).fetchone()
+            w = json.loads(row[0]) if row else {"money": 0, "owned": {"board": [0], "piece": [0]}, "on": {"board": 0, "piece": 0}}
+            for game, reward in paid:
+                # the same game is paid once, however many times it is sent
+                w["money"] += reward * con.execute("INSERT OR IGNORE INTO checkers_wins VALUES (?, ?)", (uid, game)).rowcount
+            if action:
+                owned = w["owned"][kind]
+                if skin not in owned:
+                    if action == "wear":
+                        error = "locked"
+                    elif w["money"] < PRICES[skin]:
+                        error = "money"
+                    else:
+                        w["money"] -= PRICES[skin]
+                        owned.append(skin)
+                if not error:
+                    w["on"][kind] = skin
+            con.execute("INSERT OR REPLACE INTO checkers_wallets VALUES (?, ?)", (uid, json.dumps(w)))
+        return web.json_response({"wallet": w, "error": error})
+
     async def ranking(self, request):
         with closing(sqlite3.connect(self.db)) as con:
             rows = con.execute("SELECT name, rating, wins, losses, draws FROM checkers_ratings ORDER BY rating DESC, wins DESC, user_id LIMIT 100").fetchall()
@@ -421,5 +478,5 @@ def setup(app, db, auth, page):
     async def game(request):
         return web.FileResponse(page)
 
-    app.add_routes([web.get("/shashka", game), web.get("/api/shashka/ws", club.socket), web.get("/api/shashka/leaderboard", club.ranking)])
+    app.add_routes([web.get("/shashka", game), web.get("/api/shashka/ws", club.socket), web.get("/api/shashka/leaderboard", club.ranking), web.post("/api/shashka/wallet", club.wallet)])
     return club
