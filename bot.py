@@ -6,6 +6,8 @@ Environment variables:
 """
 import logging
 import os
+import re
+from urllib.parse import urlsplit
 
 from telegram import (
     InlineKeyboardButton,
@@ -23,12 +25,25 @@ logging.basicConfig(
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 GAME_URL = os.environ["GAME_URL"]
 # Raise this number when Telegram keeps showing an old version of the games.
-GAME_VERSION = "3"
+GAME_VERSION = "4"
 
 if not GAME_URL.startswith("https://"):
     raise SystemExit("GAME_URL must start with https:// (Telegram requires HTTPS)")
 
 GAME_URL += ("&" if "?" in GAME_URL else "?") + "v=" + GAME_VERSION
+
+
+JOIN_TEXT = {
+    "uz": ("Do‘stingiz sizni shashka o‘ynashga chaqirdi!", "O‘yinga kirish"),
+    "ru": ("Друг зовёт тебя сыграть в шашки!", "Войти в игру"),
+    "en": ("Your friend invites you to a game of checkers!", "Join the game"),
+}
+
+
+def join_keyboard(code: str, label: str) -> InlineKeyboardMarkup:
+    site = urlsplit(GAME_URL)
+    url = f"https://{site.netloc}/shashka?v={GAME_VERSION}&room={code}"
+    return InlineKeyboardMarkup([[InlineKeyboardButton(label, web_app=WebAppInfo(url=url))]])
 
 
 def play_keyboard() -> InlineKeyboardMarkup:
@@ -38,6 +53,13 @@ def play_keyboard() -> InlineKeyboardMarkup:
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    # t.me/<bot>?start=sh_CODE is the invitation link made by the Shashka game
+    invite = re.fullmatch(r"sh_([A-Z0-9]{6})", context.args[0]) if context.args else None
+    if invite:
+        lang = ((update.effective_user and update.effective_user.language_code) or "en")[:2]
+        text, label = JOIN_TEXT.get(lang, JOIN_TEXT["en"])
+        await update.message.reply_text(text, reply_markup=join_keyboard(invite[1], label))
+        return
     name = update.effective_user.first_name if update.effective_user else "friend"
     await update.message.reply_text(
         f"Hello, {name}!\n\n"

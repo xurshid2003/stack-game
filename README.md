@@ -71,3 +71,7 @@ Keep BOT_TOKEN and STACK_DB configured on the game server and keep the persisten
 
 ## Catch Up
 Catch Up is available at /catchup and from the game launcher. It has its own leaderboard and uses the existing persistent database.
+
+## Shashka
+
+Russian draughts at `/shashka`: with a friend by invitation link, against the computer, or two players on one phone. Rules, rooms and ratings are in `checkers.py`; games are stored in the same database. The invitation link is `t.me/<bot>?start=sh_CODE`, so `bot.py` must run the same version. Set `BOT_USERNAME` on the game server if the bot is renamed.

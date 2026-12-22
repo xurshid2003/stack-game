@@ -50,6 +50,7 @@ h1,h2,p{margin:0}h1{font-size:clamp(25px,6vw,38px);letter-spacing:-.045em}header
 .info{padding:14px 13px 16px}.info h2{font-size:clamp(18px,4vw,25px);letter-spacing:-.04em}.desc{font-size:12px;line-height:1.45;min-height:36px}
 .play{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-weight:650;font-size:13px;color:#c4d9ff}.arrow{font-size:19px}
 @media(max-width:340px){.games{grid-template-columns:1fr}}
+.shashka{background:radial-gradient(ellipse at 50% 40%,#3f7f93,#23405a 60%,#17263b)}
 .alien{background:radial-gradient(ellipse at 45% 55%,#40566a,#22303d 60%,#121a22)}
 </style>
 </head>
@@ -58,7 +59,7 @@ h1,h2,p{margin:0}h1{font-size:clamp(25px,6vw,38px);letter-spacing:-.045em}header
 <header><div class="logo" aria-hidden="true">F</div><div><h1>Fox Game</h1><p>Mini games</p></div></header>
 <div class="eyebrow">Choose a game</div>
 <section class="games" aria-label="Games">
-<a class="card" href="/stack?v=3">
+<a class="card" href="/stack?v=4">
 <div class="art stack">
 <svg class="tower" viewBox="0 0 180 175" aria-hidden="true">
 <defs><linearGradient id="top" x2="1" y2="1"><stop stop-color="#e7fbff"/><stop offset="1" stop-color="#91d9ed"/></linearGradient></defs>
@@ -71,12 +72,12 @@ h1,h2,p{margin:0}h1{font-size:clamp(25px,6vw,38px);letter-spacing:-.045em}header
 </div>
 <div class="info"><h2>Stack</h2><p class="desc">Build the tallest tower.</p><div class="play">Play <span class="arrow">→</span></div></div>
 </a>
-<a class="card" href="/2048?v=3">
+<a class="card" href="/2048?v=4">
 <div class="art puzzle"><div class="tiles" aria-hidden="true"><span>2</span><span>4</span><span>8</span><span>16</span><span>32</span><span>64</span><span>128</span><span>256</span><span>2048</span></div></div>
 <div class="info"><h2>2048</h2><p class="desc">Slide and merge the tiles.</p><div class="play">Play <span class="arrow">→</span></div></div>
 </a>
 
-<a class="card" href="/catchup?v=3">
+<a class="card" href="/catchup?v=4">
 <div class="art catch"><svg class="tower" viewBox="0 0 180 175" aria-hidden="true">
 <path fill="#fbf1e9" d="M75 18h30l68 147H7z"/>
 <path fill="#e986ad" d="M75 18 7 165V55z"/><path fill="#70cbd0" d="M105 18l68 147V55z"/>
@@ -88,7 +89,7 @@ h1,h2,p{margin:0}h1{font-size:clamp(25px,6vw,38px);letter-spacing:-.045em}header
 </svg></div>
 <div class="info"><h2>Catch Up</h2><p class="desc">Roll, dodge and collect gems.</p><div class="play">Play <span class="arrow">→</span></div></div>
 </a>
-<a class="card" href="/alien?v=3">
+<a class="card" href="/alien?v=4">
 <div class="art alien"><svg class="tower" viewBox="0 0 180 175" aria-hidden="true">
 <path d="M82 96 196-6V96z" fill="#ffe2a0" opacity=".2"/>
 <g transform="translate(140 38) rotate(140)"><path d="M-9-7-15-19M0-8 0-21M9-7 15-18M-9 7-15 19M0 8 0 21M9 7 15 18" stroke="#4d7a27" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="-7" rx="13" ry="11" fill="#7fb243"/><ellipse cx="8" rx="10" ry="9" fill="#a9d968"/><circle cx="13" cy="-4" r="2.4" fill="#ff4a2e"/><circle cx="13" cy="4" r="2.4" fill="#ff4a2e"/></g><g transform="translate(34 40) rotate(45)"><path d="M-9-7-15-19M0-8 0-21M9-7 15-18M-9 7-15 19M0 8 0 21M9 7 15 18" stroke="#4d7a27" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="-7" rx="13" ry="11" fill="#7fb243"/><ellipse cx="8" rx="10" ry="9" fill="#a9d968"/><circle cx="13" cy="-4" r="2.4" fill="#ff4a2e"/><circle cx="13" cy="4" r="2.4" fill="#ff4a2e"/></g><g transform="translate(150 130) rotate(205)"><path d="M-9-7-15-19M0-8 0-21M9-7 15-18M-9 7-15 19M0 8 0 21M9 7 15 18" stroke="#4d7a27" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="-7" rx="13" ry="11" fill="#7fb243"/><ellipse cx="8" rx="10" ry="9" fill="#a9d968"/><circle cx="13" cy="-4" r="2.4" fill="#ff4a2e"/><circle cx="13" cy="4" r="2.4" fill="#ff4a2e"/></g>
@@ -102,6 +103,13 @@ h1,h2,p{margin:0}h1{font-size:clamp(25px,6vw,38px);letter-spacing:-.045em}header
 <circle cx="126" cy="62" r="6" fill="#fff0b8"/><circle cx="126" cy="62" r="12" fill="#ffb04a" opacity=".4"/>
 </svg></div>
 <div class="info"><h2>Fox Alien</h2><p class="desc">10 missions, 7 weapons, one queen.</p><div class="play">Play <span class="arrow">→</span></div></div>
+</a>
+<a class="card" href="/shashka?v=4">
+<div class="art shashka"><svg class="tower" viewBox="0 0 180 175" aria-hidden="true">
+<g transform="rotate(-8 90 87)"><path fill="#d9e4e0" d="M30 12h120v144H30z"/><g fill="#1f6b80"><path d="M54 12h24v24h-24z"/><path d="M102 12h24v24h-24z"/><path d="M30 36h24v24h-24z"/><path d="M78 36h24v24h-24z"/><path d="M126 36h24v24h-24z"/><path d="M54 60h24v24h-24z"/><path d="M102 60h24v24h-24z"/><path d="M30 84h24v24h-24z"/><path d="M78 84h24v24h-24z"/><path d="M126 84h24v24h-24z"/><path d="M54 108h24v24h-24z"/><path d="M102 108h24v24h-24z"/><path d="M30 132h24v24h-24z"/><path d="M78 132h24v24h-24z"/><path d="M126 132h24v24h-24z"/></g>
+<ellipse cx="66" cy="28" rx="10.5" ry="10.5" fill="#4a0a17"/><circle cx="66" cy="24" r="10.5" fill="#94233a"/><circle cx="66" cy="24" r="6.5" fill="none" stroke="#4a0a17" stroke-width="1.8"/><ellipse cx="114" cy="28" rx="10.5" ry="10.5" fill="#4a0a17"/><circle cx="114" cy="24" r="10.5" fill="#94233a"/><circle cx="114" cy="24" r="6.5" fill="none" stroke="#4a0a17" stroke-width="1.8"/><ellipse cx="90" cy="52" rx="10.5" ry="10.5" fill="#4a0a17"/><circle cx="90" cy="48" r="10.5" fill="#94233a"/><circle cx="90" cy="48" r="6.5" fill="none" stroke="#4a0a17" stroke-width="1.8"/><ellipse cx="138" cy="52" rx="10.5" ry="10.5" fill="#4a0a17"/><circle cx="138" cy="48" r="10.5" fill="#94233a"/><circle cx="138" cy="48" r="6.5" fill="none" stroke="#4a0a17" stroke-width="1.8"/><ellipse cx="66" cy="76" rx="10.5" ry="10.5" fill="#b3a580"/><circle cx="66" cy="72" r="10.5" fill="#fbf5e6"/><circle cx="66" cy="72" r="6.5" fill="none" stroke="#b3a580" stroke-width="1.8"/><ellipse cx="114" cy="76" rx="10.5" ry="10.5" fill="#b3a580"/><circle cx="114" cy="72" r="10.5" fill="#fbf5e6"/><circle cx="114" cy="72" r="6.5" fill="none" stroke="#b3a580" stroke-width="1.8"/><path transform="translate(106 64) scale(.4)" fill="#f0bd4f" stroke="#7a5510" stroke-width="2" d="m20 1 5.4 6 8-.4-.4 8 6 5.4-6 5.4.4 8-8-.4L20 39l-5.4-6-8 .4.4-8L1 20l6-5.4-.4-8 8 .4z"/><ellipse cx="42" cy="100" rx="10.5" ry="10.5" fill="#b3a580"/><circle cx="42" cy="96" r="10.5" fill="#fbf5e6"/><circle cx="42" cy="96" r="6.5" fill="none" stroke="#b3a580" stroke-width="1.8"/><ellipse cx="90" cy="148" rx="10.5" ry="10.5" fill="#b3a580"/><circle cx="90" cy="144" r="10.5" fill="#fbf5e6"/><circle cx="90" cy="144" r="6.5" fill="none" stroke="#b3a580" stroke-width="1.8"/><ellipse cx="138" cy="148" rx="10.5" ry="10.5" fill="#b3a580"/><circle cx="138" cy="144" r="10.5" fill="#fbf5e6"/><circle cx="138" cy="144" r="6.5" fill="none" stroke="#b3a580" stroke-width="1.8"/></g>
+</svg></div>
+<div class="info"><h2>Shashka</h2><p class="desc">Checkers with a friend or the computer.</p><div class="play">Play <span class="arrow">→</span></div></div>
 </a>
 </section>
 </main>

@@ -10,6 +10,8 @@ from urllib.parse import parse_qsl
 
 from aiohttp import web
 
+import checkers
+
 ROOT = Path(__file__).resolve().parent
 DB = os.environ.get("STACK_DB", str(ROOT / "leaderboard.sqlite3"))
 
@@ -369,6 +371,7 @@ def make_app():
     app.add_routes([web.get("/", index), web.get("/stack", stack_game), web.get("/2048", tile_game), web.get("/catchup", catch_game), web.get("/alien", alien_game), web.post("/api/alien/score", alien_score), web.get("/api/alien/leaderboard", alien_ranking),
                     web.post("/api/catchup/store", catch_store), web.post("/api/catchup/skins", catch_skins), web.post("/api/catchup/score", catch_score), web.get("/api/catchup/leaderboard", catch_ranking),
                     web.post("/api/2048/score", tile_score), web.get("/api/2048/leaderboard", tile_ranking), web.post("/api/score", submit), web.get("/api/leaderboard", ranking), web.post("/api/profile", profile_sync)])
+    checkers.setup(app, DB, telegram_user, ROOT / "shashka.html")
     return app
 
 

@@ -577,7 +577,7 @@ function menu(){leave();const c=show('menu');const h=el('h1','',null,c);h.append
  const a=el('div','two',null,g);btn(a,T('campaign'),levels);btn(a,T('survival'),()=>newGame('survival'));btn(a,T('shop'),()=>shop(menu));btn(a,T('rank'),ranks);
  el('p','',touch?T('how').replace(/ (On a computer|На компьютере|Kompyuterda):.*$/,''):T('how'),c);
  const f=el('div','top',null,c);f.style.marginTop='16px';const l=el('div','langs',null,f);for(const k of['uz','ru','en']){const b=el('button',k===lang?'on':'',k.toUpperCase(),l);b.onclick=()=>{lang=k;save('stack-lang',k);document.documentElement.lang=k;menu();};}
- const s=el('div','right',null,f);el('span','cash',P.cash+' ¢',s);const x=el('a','btn',T('games'),s);x.href='/?v=3';x.addEventListener('click',exitFull);
+ const s=el('div','right',null,f);el('span','cash',P.cash+' ¢',s);const x=el('a','btn',T('games'),s);x.href='/?v=4';x.addEventListener('click',exitFull);
  toggles(g,menu);}
 function toggles(g,again){const w=touch?el('div','two',null,g):g;if(touch)btn(w,T('auto')+T(auto?'on':'off'),()=>{auto=!auto;save('fox-alien-auto',auto?'1':'0');again();});btn(w,T('sound')+T(muted?'off':'on'),()=>{mute();again();});}
 function mute(){muted=!muted;save('fox-alien-mute',muted?'1':'0');audioOn();if(master)master.gain.value=muted?0:.5;}
