@@ -50,7 +50,7 @@ h1,h2,p{margin:0}h1{font-size:clamp(25px,6vw,38px);letter-spacing:-.045em}header
 .info{padding:14px 13px 16px}.info h2{font-size:clamp(18px,4vw,25px);letter-spacing:-.04em}.desc{font-size:12px;line-height:1.45;min-height:36px}
 .play{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-weight:650;font-size:13px;color:#c4d9ff}.arrow{font-size:19px}
 @media(max-width:340px){.games{grid-template-columns:1fr}}
-.alien{background:radial-gradient(ellipse at 50% 15%,#4e908a,#294d61 55%,#192c43)}
+.alien{background:radial-gradient(ellipse at 45% 55%,#40566a,#22303d 60%,#121a22)}
 </style>
 </head>
 <body>
@@ -58,7 +58,7 @@ h1,h2,p{margin:0}h1{font-size:clamp(25px,6vw,38px);letter-spacing:-.045em}header
 <header><div class="logo" aria-hidden="true">F</div><div><h1>Fox Game</h1><p>Mini games</p></div></header>
 <div class="eyebrow">Choose a game</div>
 <section class="games" aria-label="Games">
-<a class="card" href="/stack">
+<a class="card" href="/stack?v=3">
 <div class="art stack">
 <svg class="tower" viewBox="0 0 180 175" aria-hidden="true">
 <defs><linearGradient id="top" x2="1" y2="1"><stop stop-color="#e7fbff"/><stop offset="1" stop-color="#91d9ed"/></linearGradient></defs>
@@ -71,12 +71,12 @@ h1,h2,p{margin:0}h1{font-size:clamp(25px,6vw,38px);letter-spacing:-.045em}header
 </div>
 <div class="info"><h2>Stack</h2><p class="desc">Build the tallest tower.</p><div class="play">Play <span class="arrow">→</span></div></div>
 </a>
-<a class="card" href="/2048">
+<a class="card" href="/2048?v=3">
 <div class="art puzzle"><div class="tiles" aria-hidden="true"><span>2</span><span>4</span><span>8</span><span>16</span><span>32</span><span>64</span><span>128</span><span>256</span><span>2048</span></div></div>
 <div class="info"><h2>2048</h2><p class="desc">Slide and merge the tiles.</p><div class="play">Play <span class="arrow">→</span></div></div>
 </a>
 
-<a class="card" href="/catchup">
+<a class="card" href="/catchup?v=3">
 <div class="art catch"><svg class="tower" viewBox="0 0 180 175" aria-hidden="true">
 <path fill="#fbf1e9" d="M75 18h30l68 147H7z"/>
 <path fill="#e986ad" d="M75 18 7 165V55z"/><path fill="#70cbd0" d="M105 18l68 147V55z"/>
@@ -88,17 +88,20 @@ h1,h2,p{margin:0}h1{font-size:clamp(25px,6vw,38px);letter-spacing:-.045em}header
 </svg></div>
 <div class="info"><h2>Catch Up</h2><p class="desc">Roll, dodge and collect gems.</p><div class="play">Play <span class="arrow">→</span></div></div>
 </a>
-<a class="card" href="/alien">
+<a class="card" href="/alien?v=3">
 <div class="art alien"><svg class="tower" viewBox="0 0 180 175" aria-hidden="true">
-<g transform="translate(90 87) rotate(-30)">
-<ellipse cx="0" cy="8" rx="38" ry="39" fill="#152b3a88"/>
-<circle r="32" fill="#619bb1"/><circle cx="-5" cy="-5" r="23" fill="#a6ccda"/>
-<path d="M7-19 23-12 25 12 7 19z" fill="#72d8c5"/>
+<path d="M82 96 196-6V96z" fill="#ffe2a0" opacity=".2"/>
+<g transform="translate(140 38) rotate(140)"><path d="M-9-7-15-19M0-8 0-21M9-7 15-18M-9 7-15 19M0 8 0 21M9 7 15 18" stroke="#4d7a27" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="-7" rx="13" ry="11" fill="#7fb243"/><ellipse cx="8" rx="10" ry="9" fill="#a9d968"/><circle cx="13" cy="-4" r="2.4" fill="#ff4a2e"/><circle cx="13" cy="4" r="2.4" fill="#ff4a2e"/></g><g transform="translate(34 40) rotate(45)"><path d="M-9-7-15-19M0-8 0-21M9-7 15-18M-9 7-15 19M0 8 0 21M9 7 15 18" stroke="#4d7a27" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="-7" rx="13" ry="11" fill="#7fb243"/><ellipse cx="8" rx="10" ry="9" fill="#a9d968"/><circle cx="13" cy="-4" r="2.4" fill="#ff4a2e"/><circle cx="13" cy="4" r="2.4" fill="#ff4a2e"/></g><g transform="translate(150 130) rotate(205)"><path d="M-9-7-15-19M0-8 0-21M9-7 15-18M-9 7-15 19M0 8 0 21M9 7 15 18" stroke="#4d7a27" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="-7" rx="13" ry="11" fill="#7fb243"/><ellipse cx="8" rx="10" ry="9" fill="#a9d968"/><circle cx="13" cy="-4" r="2.4" fill="#ff4a2e"/><circle cx="13" cy="4" r="2.4" fill="#ff4a2e"/></g>
+<g transform="translate(76 104) rotate(-40)">
+<ellipse cx="-42" rx="24" ry="11" fill="#e07a30"/><ellipse cx="-60" rx="9" ry="8" fill="#fff3e6"/>
+<ellipse cx="-4" rx="21" ry="26" fill="#3f5466"/><path d="M0-22 26-10M0 22 26 8" stroke="#c95f22" stroke-width="11" stroke-linecap="round"/>
+<path d="M24-6H62V5H24z" fill="#8b98a3"/><path d="M22-8H40V8H22z" fill="#39434c"/>
+<path d="M-6-9-12-28 8-15zM-6 9-12 28 8 15z" fill="#8d3b10"/><circle cx="2" r="17" fill="#ff8a3c"/>
+<path d="M10-11Q30-5 33 0 30 5 10 11 18 0 10-11z" fill="#fff3e6"/><circle cx="32" r="3.4" fill="#1a1210"/><circle cx="14" cy="-7" r="2.6" fill="#1a1210"/><circle cx="14" cy="7" r="2.6" fill="#1a1210"/>
 </g>
-<g fill="#a1c877"><ellipse cx="34" cy="47" rx="12" ry="15"/><ellipse cx="145" cy="121" rx="13" ry="16"/></g>
-<path d="M112 68l18-13M118 77l17-10" stroke="#a4f4e4" stroke-width="4" stroke-linecap="round"/>
+<circle cx="126" cy="62" r="6" fill="#fff0b8"/><circle cx="126" cy="62" r="12" fill="#ffb04a" opacity=".4"/>
 </svg></div>
-<div class="info"><h2>Fox Alien</h2><p class="desc">Explore the station and survive alien waves.</p><div class="play">Play <span class="arrow">→</span></div></div>
+<div class="info"><h2>Fox Alien</h2><p class="desc">10 missions, 7 weapons, one queen.</p><div class="play">Play <span class="arrow">→</span></div></div>
 </a>
 </section>
 </main>

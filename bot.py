@@ -22,9 +22,13 @@ logging.basicConfig(
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 GAME_URL = os.environ["GAME_URL"]
+# Raise this number when Telegram keeps showing an old version of the games.
+GAME_VERSION = "3"
 
 if not GAME_URL.startswith("https://"):
     raise SystemExit("GAME_URL must start with https:// (Telegram requires HTTPS)")
+
+GAME_URL += ("&" if "?" in GAME_URL else "?") + "v=" + GAME_VERSION
 
 
 def play_keyboard() -> InlineKeyboardMarkup:
