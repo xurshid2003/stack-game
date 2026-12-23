@@ -83,3 +83,7 @@ During a game with a friend there is a chat (text, emoji, stickers drawn in `sha
 ## Dengiz jangi
 
 Battleship at `/dengiz` (`dengiz.html`, `battleship.py`): with a friend by link (`?start=dj_CODE`), with a random online opponent, or against the computer. `battleship.Fleet` extends `checkers.Club`, so rooms, chat, voice and ratings are shared code. The server never sends hidden ships. Beating the computer pays into the same game money as Shashka. The chat, sticker and voice code in `dengiz.html` is a copy of the one in `shashka.html`: change both.
+
+## So‘z top
+
+Uzbek word game at `/soztop` (`soztop.html`, `soztop.py`): one word a day for everyone, and practice without limit. The word stays on the server until the game is over. The first try gives 6 points, the last one 1; finding the daily word pays 10 of the same game money as Shashka. Add new words to the end of `WORDS` in `soztop.py`: exactly five letters, where O‘, G‘, Sh and Ch count as one. Changing the list also changes the order of the coming daily words.
