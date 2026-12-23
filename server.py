@@ -12,6 +12,7 @@ from aiohttp import web
 
 import battleship
 import checkers
+import juftlik
 import skanvord
 import soztop
 
@@ -378,6 +379,7 @@ def make_app():
     battleship.setup(app, DB, telegram_user, ROOT / "dengiz.html")
     soztop.setup(app, DB, telegram_user, ROOT / "soztop.html", club.pay)
     skanvord.setup(app, DB, telegram_user, ROOT)
+    juftlik.setup(app, DB, telegram_user, ROOT / "juftlik.html")
     return app
 
 

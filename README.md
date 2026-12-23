@@ -93,3 +93,7 @@ Uzbek word game at `/soztop` (`soztop.html`, `soztop.py`): one word a day for ev
 Arrow crosswords at `/skanvord` in Uzbek, Russian and English, 15 levels each (`skanvord.html`, `skanvord.py`, `skanvord_uz.json`, `skanvord_ru.json`, `skanvord_en.json`). The server checks every word and pays into the same game money as Shashka: 2-4 for a word, 5 for five in a row, 15 for a level, 10 more with no mistakes or hints. Themes and letter skins cost 50 to 500; `PRICES` in `skanvord.py` and `skanvord.html` must match.
 
 To add levels, add words to `skanvord_make.py`, raise `LEVELS` and run `python skanvord_make.py uz ru en`. Published levels stay as they are.
+
+## Juftini top
+
+Memory game at `/juftlik` (`juftlik.html`, `juftlik.py`): 30 levels from 4x4 to 6x8, with look-alike pictures, bombs, a clock, cards that change places and levels with sets of three. The cards stay on the server, the phone learns a picture only when its card is opened. Levels are in `LEVELS` in `juftlik.py`. Money is the same as in Shashka: 1-3 for a pair (first win of a level only) and 10 for every new star. `PRICES` in `juftlik.py` and `juftlik.html` must match. The pictures are drawn as 12x12 text in `SETS` in `juftlik.html`; each set needs 12 shapes.
