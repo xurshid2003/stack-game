@@ -12,6 +12,7 @@ from aiohttp import web
 
 import battleship
 import checkers
+import skanvord
 import soztop
 
 ROOT = Path(__file__).resolve().parent
@@ -376,6 +377,7 @@ def make_app():
     club = checkers.setup(app, DB, telegram_user, ROOT / "shashka.html")
     battleship.setup(app, DB, telegram_user, ROOT / "dengiz.html")
     soztop.setup(app, DB, telegram_user, ROOT / "soztop.html", club.pay)
+    skanvord.setup(app, DB, telegram_user, ROOT)
     return app
 
 
