@@ -39,6 +39,7 @@ RESCUE_PRICE, RESCUE_TIME = 15, 30
 FASTEST = 70                    # ms; nobody opens cards quicker than this
 # The pyramid: the size of every floor from the top down. The last one repeats without end.
 PYRAMID = (6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 34, 40, 50, 60, 76, 90, 110, 130, 160, 200)
+PYRAMID_AFTER = 0               # levels to win before the pyramid opens; 0 = open for everyone, 30 = after the last level
 PAIRS_FOR_COIN = 5              # so many pairs of the pyramid pay 1
 PAIRS_A_SECOND = 4              # more than this is not a person
 PRICES = {"set": (0, 200, 350, 500), "theme": (0, 100, 150, 200, 300, 400)}
@@ -184,7 +185,7 @@ class Juftlik:
 
     def answer(self, con, uid, **more):
         p, tower = self.player(con, uid), self.pyramid(con, uid)
-        return web.json_response(dict(more, money=self.wallet(con, uid)["money"], stars=p["stars"], owned=p["owned"], on=p["on"], last=len(LEVELS),
+        return web.json_response(dict(more, money=self.wallet(con, uid)["money"], stars=p["stars"], owned=p["owned"], on=p["on"], last=len(LEVELS), after=PYRAMID_AFTER,
                                       floor=tower[0] if tower else 1, pairs=tower[1] if tower else 0))
 
     # ---- requests
@@ -280,7 +281,7 @@ class Juftlik:
         return {"floor": t[0], "size": n, "next": [floor_size(t[0] + i) for i in (1, 2, 3)], "seed": t[2], "gone": base64.b64encode(t[3]).decode(), "pairs": t[1]}
 
     def climb(self, con, uid):
-        if len(self.player(con, uid)["stars"]) < len(LEVELS):
+        if len(self.player(con, uid)["stars"]) < PYRAMID_AFTER:
             raise web.HTTPForbidden(text="The pyramid is closed")
         t = self.pyramid(con, uid)
         return t or [1, 0, RNG.randrange(1 << 32), bytes(floor_size(1) ** 2 // 8 + 1), time.time()]

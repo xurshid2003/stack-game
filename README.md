@@ -96,7 +96,7 @@ To add levels, add words to `skanvord_make.py`, raise `LEVELS` and run `python s
 
 ## Juftini top
 
-Memory game at `/juftlik` (`juftlik.html`, `juftlik.py`): 30 levels from 4x4 to 6x8 against the clock, with look-alike pictures, bombs, cards that change places and levels with sets of three. After level 30 an endless pyramid opens: 6x6 on top, 20 floors down to 200x200, and the last floor repeats. Levels are in `LEVELS`, floors in `PYRAMID` in `juftlik.py` and `FLOORS` in `juftlik.html`.
+Memory game at `/juftlik` (`juftlik.html`, `juftlik.py`): 30 levels from 4x4 to 6x8 against the clock, with look-alike pictures, bombs, cards that change places and levels with sets of three. There is also an endless pyramid (`PYRAMID_AFTER` says after how many levels it opens, now 0): 6x6 on top, 20 floors down to 200x200, and the last floor repeats. Levels are in `LEVELS`, floors in `PYRAMID` in `juftlik.py` and `FLOORS` in `juftlik.html`.
 
 The phone gets the cards when a game starts, so a card opens without waiting for the network; a player who reads the page code can therefore see them. The server plays the game again from the list of opened cards before it pays. The rules and the random numbers are written twice, in `juftlik.py` and `juftlik.html`: change both.
 

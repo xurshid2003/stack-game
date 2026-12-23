@@ -208,7 +208,7 @@ const label=o=>o[0].split('|')[['uz','ru','en'].indexOf(lang)];
 function dress(e,t){const a=THEMES[t]||THEMES[0];['page','ink','back','mark','line','face','acc','accInk'].forEach((k,i)=>e.style.setProperty('--'+k,a[i+1]));e.style.setProperty('--paw',draw(PAW,a[4]));}
 
 /* ================= helpers ================= */
-let S={money:0,stars:[],last:30,floor:1,pairs:0,owned:{set:[0],theme:[0]},on:{set:0,theme:0}},G=null,view='';
+let S={money:0,stars:[],last:30,after:30,floor:1,pairs:0,owned:{set:[0],theme:[0]},on:{set:0,theme:0}},G=null,view='';
 try{S.on=JSON.parse(load('juft-on-'+uid,''))||S.on;}catch(e){}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function el(tag,cls,text,parent){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;if(parent)parent.appendChild(e);return e;}
@@ -217,7 +217,7 @@ const svg=d=>'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke
 function stars(p,n,big){const e=el('span','stars'+(big?' big':''),null,p);e.setAttribute('role','img');e.setAttribute('aria-label',n+'/3 ★');for(let i=0;i<3;i++)e.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24" class="'+(i<n?'on':'')+'"><path d="M12 2l3 7 7.500.600-5.700 4.900 1.800 7.300L12 17.800 5.400 21.800l1.800-7.300L1.500 9.600 9 9z"/></svg>');return e;}
 function buzz(k){try{const h=tg&&tg.HapticFeedback;if(h&&tg.isVersionAtLeast('6.1'))k==='tap'?h.impactOccurred('light'):h.notificationOccurred(k);}catch(e){}}
 async function api(path,body){const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch('/api/juftlik/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData,...body}),signal:c.signal});if(!r.ok){const e=Error(r.status);e.code=r.status;throw e;}return take(await r.json());}finally{clearTimeout(t);}}
-function take(d){for(const k of['money','stars','last','owned','on','floor','pairs'])if(k in d)S[k]=d[k];dress(document.body,S.on.theme);save('juft-on-'+uid,JSON.stringify(S.on));for(const e of document.querySelectorAll('.cash'))e.textContent=S.money+' $';return d;}
+function take(d){for(const k of['money','stars','last','after','owned','on','floor','pairs'])if(k in d)S[k]=d[k];dress(document.body,S.on.theme);save('juft-on-'+uid,JSON.stringify(S.on));for(const e of document.querySelectorAll('.cash'))e.textContent=S.money+' $';return d;}
 function screen(name,title,back){view=name;app.textContent='';const h=el('header','',null,app);
  if(back){const b=btn(h,'',back,'sq');b.innerHTML=svg('M15 5l-7 7 7 7');b.setAttribute('aria-label',T('back'));}else{const a=el('a','sq',null,h);a.href='/?v=4';a.innerHTML=svg('M15 5l-7 7 7 7');a.setAttribute('aria-label',T('home'));}
  el('h1','',title,h);el('span','cash',S.money+' $',h);return h;}
@@ -232,7 +232,7 @@ async function menu(){
  try{await api('state');}catch(e){if(view==='menu'&&box.isConnected){box.textContent='';el('p','lead',T('net'),box);btn(box,T('again'),menu,'go main');}return;}
  if(!box.isConnected)return;box.textContent='';
  const g=el('div','levels',null,box);for(let i=0;i<S.last;i++){const won=i<S.stars.length,b=btn(g,i+1,()=>begin(i+1),i===S.stars.length?'now':' ');b.disabled=i>S.stars.length;b.setAttribute('aria-label',T('level')+' '+(i+1));if(won)stars(b,S.stars[i]);}
- const free=S.stars.length>=S.last,b=btn(box,'',tower,'go tower'+(free?' main':''));b.disabled=!free;side(b,free?S.floor:0);const w=el('span','',null,b);el('b','',T('tower'),w);el('small','',free?T('floor')(S.floor,sizeOf(S.floor)):T('towerShut'),w);
+ const free=S.stars.length>=S.after,b=btn(box,'',tower,'go tower'+(free?' main':''));b.disabled=!free;side(b,free?S.floor:0);const w=el('span','',null,b);el('b','',T('tower'),w);el('small','',free?T('floor')(S.floor,sizeOf(S.floor)):T('towerShut'),w);
 }
 
 /* ================= game =================
