@@ -1,48 +1,65 @@
-"""Juftini top: a memory game, 30 levels that get harder.
+"""Juftini top: a memory game, 30 levels that get harder, and after them an endless pyramid.
 
-The cards stay on the server: the phone learns a picture only when its card is opened, and the bonuses are paid here.
-A picture is shape * 3 + colour, so pictures of one shape look alike. BOMB is a bomb card.
+A card must open at once, so the phone gets the cards when a game starts and plays by itself. The server deals the
+cards, plays the same game again from the list of opened cards, and only then pays. rand() and the rules in flip()
+and floor_cards() are the same in juftlik.html: change both.
+In a level a picture is shape * 3 + colour, so pictures of one shape look alike. BOMB is a bomb card.
 """
+import base64
 import json
 import secrets
 import sqlite3
 import time
 from contextlib import closing
+from functools import lru_cache
 
 from aiohttp import web
 
 BOMB = -1
 SHAPES = 12
 # columns, rows, cards in a set, bombs, shapes in use (fewer = more look-alikes), misses between swaps (0 = none),
-# seconds for one move (0 = no clock), how long a miss stays open (ms), moves.
-# The moves were chosen by playing every level thousands of times with a model of a player who remembers 12 cards.
+# seconds, how long a miss stays open (ms; a tap on the next card closes it sooner).
+# The seconds come from a model of a player who remembers 12 cards, 3 seconds for a move in level 1 and 2.2 in level 30.
 LEVELS = [
-    (4, 4, 2, 0, 12, 0, 0, 900, 13), (4, 5, 2, 0, 12, 0, 0, 850, 16), (4, 6, 2, 0, 12, 0, 0, 800, 20),
-    (4, 6, 2, 0, 6, 0, 0, 800, 20), (5, 6, 2, 2, 8, 0, 0, 800, 29), (5, 6, 2, 0, 8, 0, 4.4, 750, 25),
-    (5, 6, 2, 2, 7, 0, 4.2, 750, 29), (5, 6, 2, 0, 8, 3, 4.2, 750, 26), (6, 6, 2, 2, 9, 0, 4.0, 700, 34),
-    (5, 6, 3, 0, 5, 0, 5.0, 750, 26),
-    (6, 6, 2, 2, 8, 3, 4.0, 700, 34), (6, 6, 2, 4, 6, 0, 3.9, 700, 38), (6, 6, 2, 0, 6, 2, 3.9, 700, 31),
-    (6, 6, 2, 4, 6, 3, 3.8, 700, 38), (6, 6, 3, 3, 5, 0, 4.8, 700, 38),
-    (6, 7, 2, 2, 7, 0, 3.8, 650, 40), (6, 7, 2, 4, 7, 3, 3.7, 650, 43), (6, 7, 2, 2, 7, 2, 3.7, 650, 40),
-    (6, 7, 2, 6, 6, 2, 3.6, 650, 47), (6, 7, 3, 3, 5, 3, 4.6, 650, 48),
-    (6, 8, 2, 2, 8, 0, 3.6, 600, 46), (6, 8, 2, 4, 8, 3, 3.5, 600, 49), (6, 8, 2, 4, 8, 2, 3.5, 600, 49),
-    (6, 8, 2, 6, 7, 2, 3.4, 600, 53), (6, 8, 3, 3, 5, 3, 4.4, 600, 60),
-    (6, 8, 2, 4, 8, 2, 3.3, 550, 49), (6, 8, 2, 6, 7, 2, 3.2, 550, 52), (6, 8, 3, 6, 5, 2, 4.2, 550, 60),
-    (6, 8, 2, 8, 7, 1, 3.1, 500, 56), (6, 8, 3, 6, 5, 1, 4.0, 500, 61),
+    (4, 4, 2, 0, 12, 0, 39, 900), (4, 5, 2, 0, 12, 0, 48, 850), (4, 6, 2, 0, 12, 0, 59, 800),
+    (4, 6, 2, 0, 6, 0, 58, 800), (5, 6, 2, 2, 8, 0, 84, 800), (5, 6, 2, 0, 8, 0, 72, 750),
+    (5, 6, 2, 2, 7, 0, 82, 750), (5, 6, 2, 0, 8, 3, 73, 750), (6, 6, 2, 2, 9, 0, 94, 700),
+    (5, 6, 3, 0, 5, 0, 93, 750), (6, 6, 2, 2, 8, 3, 93, 700), (6, 6, 2, 4, 6, 0, 102, 700),
+    (6, 6, 2, 0, 6, 2, 83, 700), (6, 6, 2, 4, 6, 3, 100, 700), (6, 6, 3, 3, 5, 0, 129, 700),
+    (6, 7, 2, 2, 7, 0, 103, 650), (6, 7, 2, 4, 7, 3, 110, 650), (6, 7, 2, 2, 7, 2, 101, 650),
+    (6, 7, 2, 6, 6, 2, 118, 650), (6, 7, 3, 3, 5, 3, 154, 650), (6, 8, 2, 2, 8, 0, 113, 600),
+    (6, 8, 2, 4, 8, 3, 119, 600), (6, 8, 2, 4, 8, 2, 117, 600), (6, 8, 2, 6, 7, 2, 125, 600),
+    (6, 8, 3, 3, 5, 3, 182, 600), (6, 8, 2, 4, 8, 2, 113, 550), (6, 8, 2, 6, 7, 2, 119, 550),
+    (6, 8, 3, 6, 5, 2, 176, 550), (6, 8, 2, 8, 7, 1, 125, 500), (6, 8, 3, 6, 5, 1, 174, 500),
 ]
-BOMB_COST = 2                   # moves a bomb burns, besides the move itself
+BOMB_TIME = 8                   # seconds a bomb takes
 STAR_PAY = 10                   # for every new star of a level
-STARS = (0.12, 0.25)            # part of the moves that must be left for the 2nd and the 3rd star
-PEEK_PRICE = 10                 # shows all the cards for a moment
-RESCUE_PRICE, RESCUE_MOVES, RESCUE_TIME = 15, 6, 30
-GRACE = 1.5                     # seconds forgiven for a slow connection
+STARS = (0.15, 0.3)             # part of the time that must be left for the 2nd and the 3rd star
+RESCUE_PRICE, RESCUE_TIME = 15, 30
+FASTEST = 70                    # ms; nobody opens cards quicker than this
+# The pyramid: the size of every floor from the top down. The last one repeats without end.
+PYRAMID = (6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 34, 40, 50, 60, 76, 90, 110, 130, 160, 200)
+PAIRS_FOR_COIN = 5              # so many pairs of the pyramid pay 1
+PAIRS_A_SECOND = 4              # more than this is not a person
 PRICES = {"set": (0, 200, 350, 500), "theme": (0, 100, 150, 200, 300, 400)}
 RNG = secrets.SystemRandom()
+M = 0xFFFFFFFF
 
 
-# ---- rules; a game is a plain dict, stored as JSON
+def rand(seed):
+    """mulberry32: the same numbers as in juftlik.html."""
+    def step(n):
+        nonlocal seed
+        seed = (seed + 0x6D2B79F5) & M
+        t = ((seed ^ seed >> 15) * (1 | seed)) & M
+        t = ((t + ((t ^ t >> 7) * (61 | t) & M)) & M) ^ t
+        return ((t ^ t >> 14) & M) % n
+    return step
+
+
+# ---- rules of a level
 def deal(no, rng=RNG):
-    cols, rows, group, bombs, shapes, _, sec, _, moves = LEVELS[no - 1]
+    cols, rows, group, bombs, shapes = LEVELS[no - 1][:5]
     count = (cols * rows - bombs) // group
     if shapes == SHAPES:
         faces = [s * 3 + rng.randrange(3) for s in rng.sample(range(SHAPES), count)]
@@ -51,61 +68,73 @@ def deal(no, rng=RNG):
         faces = [s * 3 + colours[s][i] for i in range(3) for s in colours][:count]
     cards = faces * group + [BOMB] * bombs
     rng.shuffle(cards)
-    return {"id": rng.randrange(1 << 40), "no": no, "cards": cards, "gone": [], "open": [], "used": 0, "limit": moves, "misses": 0, "row": 0, "pot": 0,
-            "time": round(moves * sec), "end": 0, "state": "play", "peek": False, "rescue": False, "n": 0, "event": None}
+    return {"id": rng.randrange(1 << 40), "no": no, "cards": cards, "seed": rng.randrange(1 << 32), "rescue": False, "dealt": time.time(), "win": None}
 
 
-def flip(g, cell, now, rng=RNG):
-    """Opens one card. Returns what happened."""
-    group, swap = LEVELS[g["no"] - 1][2], LEVELS[g["no"] - 1][5]
-    if g["time"] and not g["end"]:
-        g["end"] = now + g["time"]
-    face = g["cards"][cell]
-    g["open"].append(cell)
-    e = {"cell": cell, "face": face, "kind": "open", "cells": list(g["open"]), "swap": None, "pay": 0}
-    if face == BOMB:
-        g["gone"].append(cell)
-        g["used"] += 1 + BOMB_COST
-        g["row"], g["open"], e["kind"] = 0, [], "bomb"
-    elif face != g["cards"][g["open"][0]]:
-        g["used"] += 1
-        g["misses"] += 1
-        g["row"], g["open"], e["kind"] = 0, [], "miss"
-        shut = [i for i in range(len(g["cards"])) if i not in g["gone"]]
-        if swap and g["misses"] % swap == 0 and len(shut) > 3:
-            a, b = e["swap"] = rng.sample(shut, 2)
-            g["cards"][a], g["cards"][b] = g["cards"][b], g["cards"][a]
-    elif len(g["open"]) == group:
-        g["used"] += 1
-        g["row"] += 1
-        e["pay"] = min(g["row"], 3)      # sets found in a row are worth more
-        g["pot"] += e["pay"]
-        g["gone"] += g["open"]
-        g["open"], e["kind"] = [], "match"
-    if all(f == BOMB or i in g["gone"] for i, f in enumerate(g["cards"])):
-        g["state"] = "won"
-    elif g["used"] >= g["limit"]:
-        g["state"], g["open"] = "lost", []
-    return e
+def begin(g):
+    return {"cards": list(g["cards"]), "gone": set(), "open": [], "misses": 0, "row": 0, "pot": 0, "bombs": 0, "won": False, "rand": rand(g["seed"])}
 
 
-def late(g, now):
-    return g["state"] == "play" and g["end"] and now > g["end"] + GRACE
+def flip(no, s, cell):
+    """Opens one card and says what happened."""
+    group, swap, cards = LEVELS[no - 1][2], LEVELS[no - 1][5], s["cards"]
+    s["open"].append(cell)
+    kind = "open"
+    if cards[cell] == BOMB:
+        s["gone"].add(cell)
+        s["bombs"] += 1
+        s["row"], s["open"], kind = 0, [], "bomb"
+    elif cards[cell] != cards[s["open"][0]]:
+        s["misses"] += 1
+        s["row"], s["open"], kind = 0, [], "miss"
+        shut = [i for i in range(len(cards)) if i not in s["gone"]]
+        if swap and s["misses"] % swap == 0 and len(shut) > 3:
+            a = shut.pop(s["rand"](len(shut)))
+            b = shut[s["rand"](len(shut))]
+            cards[a], cards[b] = cards[b], cards[a]
+    elif len(s["open"]) == group:
+        s["row"] += 1
+        s["pot"] += min(s["row"], 3)      # sets found in a row are worth more
+        s["gone"].update(s["open"])
+        s["open"], kind = [], "match"
+    s["won"] = all(f == BOMB or i in s["gone"] for i, f in enumerate(cards))
+    return kind
 
 
-def stars(g):
-    left = (g["limit"] - g["used"]) / g["limit"]
+def replay(g, log):
+    """The game from the list of opened cards, or None if it breaks the rules."""
+    s = begin(g)
+    for cell in log:
+        if type(cell) is not int or not 0 <= cell < len(s["cards"]) or cell in s["gone"] or cell in s["open"] or s["won"]:
+            return None
+        flip(g["no"], s, cell)
+    return s if s["won"] else None
+
+
+def stars(left, rescue):
     n = 1 + sum(left >= x for x in STARS)
-    return min(n, 2) if g["peek"] or g["rescue"] else n
+    return min(n, 2) if rescue else n
 
 
-def view(g, now):
-    """What the player may see."""
-    cols, rows, group, bombs, _, swap, _, show, _ = LEVELS[g["no"] - 1]
-    return {"id": g["id"], "no": g["no"], "last": len(LEVELS), "cols": cols, "rows": rows, "group": group, "bombs": bombs, "swap": swap, "show": show,
-            "gone": {i: g["cards"][i] for i in g["gone"]}, "open": {i: g["cards"][i] for i in g["open"]}, "moves": max(0, g["limit"] - g["used"]),
-            "time": g["time"], "left": max(0, g["end"] - now) if g["end"] else g["time"], "started": bool(g["end"]), "state": g["state"], "pot": g["pot"], "row": g["row"],
-            "peek": g["peek"], "rescue": g["rescue"], "n": g["n"]}
+# ---- the pyramid
+def floor_size(floor):
+    return PYRAMID[min(floor, len(PYRAMID)) - 1]
+
+
+@lru_cache(maxsize=32)
+def floor_cards(seed, floor):
+    """A picture here is shape * 8 + colour, 48 shapes from all the sets. Any two cards with one picture are a pair."""
+    n, step = floor_size(floor) ** 2, rand(seed)
+    kinds, shapes, pool = 16 + 2 * min(floor, len(PYRAMID)), list(range(48)), []
+    while len(pool) < kinds:
+        shape, colours = shapes.pop(step(len(shapes))), list(range(8))
+        for _ in range(3):
+            pool.append(shape * 8 + colours.pop(step(len(colours))))
+    cards = [pool[i // 2 % kinds] for i in range(n)]
+    for i in range(n - 1, 0, -1):
+        j = step(i + 1)
+        cards[i], cards[j] = cards[j], cards[i]
+    return cards
 
 
 class Juftlik:
@@ -114,6 +143,7 @@ class Juftlik:
         with closing(sqlite3.connect(db)) as con, con:
             con.execute("CREATE TABLE IF NOT EXISTS juftlik_games (user_id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
             con.execute("CREATE TABLE IF NOT EXISTS juftlik_players (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, stars INTEGER NOT NULL, data TEXT NOT NULL)")
+            con.execute("CREATE TABLE IF NOT EXISTS juftlik_pyramid (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, floor INTEGER NOT NULL, pairs INTEGER NOT NULL, seed INTEGER NOT NULL, gone BLOB NOT NULL, time REAL NOT NULL)")
 
     # ---- storage; every function gets an open connection
     @staticmethod
@@ -139,17 +169,23 @@ class Juftlik:
     @staticmethod
     def game(con, uid):
         row = con.execute("SELECT data FROM juftlik_games WHERE user_id=?", (uid,)).fetchone()
-        return json.loads(row[0]) if row else None
+        g = json.loads(row[0]) if row else None
+        return g if g and "seed" in g else None         # games of the first version had moves
 
     @staticmethod
     def store(con, uid, g):
         con.execute("INSERT OR REPLACE INTO juftlik_games VALUES (?, ?)", (uid, json.dumps(g)))
 
-    def answer(self, con, uid, g=None, **more):
-        p = self.player(con, uid)
-        if g:
-            more["game"] = view(g, time.time())
-        return web.json_response(dict(more, money=self.wallet(con, uid)["money"], stars=p["stars"], owned=p["owned"], on=p["on"], last=len(LEVELS)))
+    @staticmethod
+    def pyramid(con, uid):
+        """floor, pairs, seed, opened cards (one bit each), time of the last visit"""
+        row = con.execute("SELECT floor, pairs, seed, gone, time FROM juftlik_pyramid WHERE user_id=?", (uid,)).fetchone()
+        return list(row) if row else None
+
+    def answer(self, con, uid, **more):
+        p, tower = self.player(con, uid), self.pyramid(con, uid)
+        return web.json_response(dict(more, money=self.wallet(con, uid)["money"], stars=p["stars"], owned=p["owned"], on=p["on"], last=len(LEVELS),
+                                      floor=tower[0] if tower else 1, pairs=tower[1] if tower else 0))
 
     # ---- requests
     async def read(self, request):
@@ -168,13 +204,8 @@ class Juftlik:
 
     async def state(self, request):
         _, uid, _ = await self.read(request)
-        with closing(sqlite3.connect(self.db)) as con, con:
-            con.execute("BEGIN IMMEDIATE")
-            g = self.game(con, uid)
-            if g and late(g, time.time()):
-                g["state"], g["open"] = "lost", []
-                self.store(con, uid, g)
-            return self.answer(con, uid, g if g and g["state"] == "play" and g["n"] else None)
+        with closing(sqlite3.connect(self.db)) as con:
+            return self.answer(con, uid)
 
     async def start(self, request):
         body, uid, _ = await self.read(request)
@@ -187,38 +218,36 @@ class Juftlik:
                 raise web.HTTPForbidden(text="The level is closed")
             g = deal(no)
             self.store(con, uid, g)
-            return self.answer(con, uid, g)
+            cols, rows, group, bombs, _, swap, sec, show = LEVELS[no - 1]
+            return self.answer(con, uid, game={"id": g["id"], "no": no, "cards": g["cards"], "seed": g["seed"], "cols": cols, "rows": rows, "group": group, "bombs": bombs, "swap": swap, "time": sec, "show": show})
 
-    async def flip(self, request):
+    async def finish(self, request):
+        """A won level: log = the opened cards in order, ms = the time it took."""
         body, uid, name = await self.read(request)
-        cell, n = body.get("cell"), body.get("n")
+        log, ms = body.get("log"), body.get("ms")
         with closing(sqlite3.connect(self.db)) as con, con:
             con.execute("BEGIN IMMEDIATE")
-            g, now = self.current(con, uid, body), time.time()
-            if g["n"] and n == g["n"] - 1 and g["event"] and g["event"]["cell"] == cell:   # the answer was lost on the way: say it again
-                return self.answer(con, uid, g, event=g["event"])
-            if type(cell) is not int or not 0 <= cell < len(g["cards"]):
-                raise web.HTTPBadRequest(text="Invalid card")
-            if n != g["n"] or g["state"] != "play" or cell in g["gone"] or cell in g["open"]:
-                return self.answer(con, uid, g, event=None)
-            if late(g, now):
-                g["state"], g["open"] = "lost", []
-                self.store(con, uid, g)
-                return self.answer(con, uid, g, event=None)
-            e = flip(g, cell, now)
-            g["n"] += 1
-            if g["state"] == "won":
-                e["win"] = self.win(con, uid, name, g)
-            g["event"] = e
+            g = self.current(con, uid, body)
+            if g["win"]:                        # the answer was lost on the way: say it again, pay once
+                return self.answer(con, uid, win=g["win"])
+            if type(ms) is not int or not isinstance(log, list) or not len(g["cards"]) // 2 <= len(log) <= 5000:
+                raise web.HTTPBadRequest(text="Invalid game")
+            s, total = replay(g, log), LEVELS[g["no"] - 1][6] + (RESCUE_TIME if g["rescue"] else 0)
+            if not s or not (len(log) - 1) * FASTEST <= ms <= (time.time() - g["dealt"]) * 1000 + 2000:
+                raise web.HTTPBadRequest(text="Invalid game")
+            left = total - ms / 1000 - s["bombs"] * BOMB_TIME
+            if left < -1:
+                raise web.HTTPBadRequest(text="Too late")
+            g["win"] = self.win(con, uid, name, g["no"], stars(left / LEVELS[g["no"] - 1][6], g["rescue"]), s["pot"])
             self.store(con, uid, g)
-            return self.answer(con, uid, g, event=e)
+            return self.answer(con, uid, win=g["win"])
 
-    def win(self, con, uid, name, g):
+    def win(self, con, uid, name, no, got, pot):
         """The money of the sets is paid for the first win of a level, later only new stars are paid."""
-        p, got, i = self.player(con, uid), stars(g), g["no"] - 1
+        p, i = self.player(con, uid), no - 1
         first = i == len(p["stars"])
         old = 0 if first else p["stars"][i]
-        pays = {"stars": got, "pot": g["pot"] if first else 0, "bonus": STAR_PAY * max(0, got - old), "first": first}
+        pays = {"stars": got, "pot": pot if first else 0, "bonus": STAR_PAY * max(0, got - old), "first": first}
         if first:
             p["stars"].append(got)
         else:
@@ -227,43 +256,82 @@ class Juftlik:
         self.pay(con, uid, pays["pot"] + pays["bonus"])
         return pays
 
-    async def timeup(self, request):
-        """The clock of the phone has run out."""
+    async def rescue(self, request):
+        """More time after a defeat, once in a game."""
         body, uid, _ = await self.read(request)
         with closing(sqlite3.connect(self.db)) as con, con:
             con.execute("BEGIN IMMEDIATE")
-            g = self.current(con, uid, body)
-            if g["state"] == "play" and g["end"] and time.time() >= g["end"] - 0.5:
-                g["state"], g["open"] = "lost", []
-                self.store(con, uid, g)
-            return self.answer(con, uid, g)
-
-    async def help(self, request):
-        """peek: all the cards for a moment. rescue: more moves and time after a defeat. Each once in a game."""
-        body, uid, _ = await self.read(request)
-        kind = body.get("kind")
-        if kind not in ("peek", "rescue"):
-            raise web.HTTPBadRequest(text="Invalid help")
-        with closing(sqlite3.connect(self.db)) as con, con:
-            con.execute("BEGIN IMMEDIATE")
-            g, now = self.current(con, uid, body), time.time()
-            price, more = PEEK_PRICE if kind == "peek" else RESCUE_PRICE, {}
-            if g[kind] or late(g, now) or g["state"] != ("play" if kind == "peek" else "lost"):
-                more["error"] = "used"
-            elif self.wallet(con, uid)["money"] < price:
-                more["error"] = "money"
-            else:
-                self.pay(con, uid, -price)
-                g[kind] = True
-                if kind == "peek":
-                    more["cards"] = g["cards"]
+            g, error = self.current(con, uid, body), None
+            if g["win"]:
+                error = "used"
+            elif not g["rescue"]:               # asked twice after a lost answer: paid once
+                if self.wallet(con, uid)["money"] < RESCUE_PRICE:
+                    error = "money"
                 else:
-                    g["state"] = "play"
-                    g["limit"] = max(g["limit"], g["used"]) + RESCUE_MOVES
-                    if g["end"]:
-                        g["end"] = max(g["end"], now) + RESCUE_TIME
-                self.store(con, uid, g)
-            return self.answer(con, uid, g, **more)
+                    self.pay(con, uid, -RESCUE_PRICE)
+                    g["rescue"] = True
+                    self.store(con, uid, g)
+            return self.answer(con, uid, error=error)
+
+    # ---- the pyramid
+    @staticmethod
+    def tower(t):
+        n = floor_size(t[0])
+        return {"floor": t[0], "size": n, "next": [floor_size(t[0] + i) for i in (1, 2, 3)], "seed": t[2], "gone": base64.b64encode(t[3]).decode(), "pairs": t[1]}
+
+    def climb(self, con, uid):
+        if len(self.player(con, uid)["stars"]) < len(LEVELS):
+            raise web.HTTPForbidden(text="The pyramid is closed")
+        t = self.pyramid(con, uid)
+        return t or [1, 0, RNG.randrange(1 << 32), bytes(floor_size(1) ** 2 // 8 + 1), time.time()]
+
+    @staticmethod
+    def save(con, uid, name, t):
+        con.execute("INSERT OR REPLACE INTO juftlik_pyramid VALUES (?, ?, ?, ?, ?, ?, ?)", (uid, name, *t))
+
+    async def tower_open(self, request):
+        _, uid, name = await self.read(request)
+        with closing(sqlite3.connect(self.db)) as con, con:
+            con.execute("BEGIN IMMEDIATE")
+            t = self.climb(con, uid)
+            self.save(con, uid, name, t)
+            return self.answer(con, uid, tower=self.tower(t))
+
+    async def tower_pairs(self, request):
+        """Found pairs [a, b, a, b, ...]. Pairs that were counted before are skipped, so a list may be sent again."""
+        body, uid, name = await self.read(request)
+        found, now = body.get("found"), time.time()
+        if not isinstance(found, list) or len(found) % 2 or len(found) > 4000:
+            raise web.HTTPBadRequest(text="Invalid pairs")
+        with closing(sqlite3.connect(self.db)) as con, con:
+            con.execute("BEGIN IMMEDIATE")
+            t = self.climb(con, uid)
+            if t[2] != body.get("seed"):        # another floor by now: the phone takes the new one
+                return self.answer(con, uid, tower=self.tower(t), done=False)
+            cards, gone, new = floor_cards(t[2], t[0]), bytearray(t[3]), 0
+            for a, b in zip(found[::2], found[1::2]):
+                if type(a) is not int or type(b) is not int or not 0 <= a < len(cards) or not 0 <= b < len(cards) or a == b or cards[a] != cards[b]:
+                    raise web.HTTPBadRequest(text="Not a pair")
+                bits = [gone[x >> 3] >> (x & 7) & 1 for x in (a, b)]
+                if bits == [0, 0]:
+                    gone[a >> 3] |= 1 << (a & 7)
+                    gone[b >> 3] |= 1 << (b & 7)
+                    new += 1
+                elif bits != [1, 1]:
+                    raise web.HTTPBadRequest(text="Not a pair")
+            if new > (now - t[4]) * PAIRS_A_SECOND + 5:
+                raise web.HTTPTooManyRequests(text="Too fast")
+            coins = (t[1] + new) // PAIRS_FOR_COIN - t[1] // PAIRS_FOR_COIN
+            done = sum(bin(x).count("1") for x in gone) == len(cards)
+            bonus = floor_size(t[0]) if done else 0
+            t[1], t[3], t[4] = t[1] + new, bytes(gone), now if new else t[4]
+            if done:
+                t[0], t[2] = t[0] + 1, RNG.randrange(1 << 32)
+                t[3] = bytes(floor_size(t[0]) ** 2 // 8 + 1)
+            if coins + bonus:
+                self.pay(con, uid, coins + bonus)
+            self.save(con, uid, name, t)
+            return self.answer(con, uid, tower=self.tower(t) if done else None, done=done, coins=coins, bonus=bonus)
 
     async def shop(self, request):
         """Buys a set of pictures or a theme, or puts on one that is already owned."""
@@ -290,7 +358,8 @@ class Juftlik:
     async def ranking(self, request):
         with closing(sqlite3.connect(self.db)) as con:
             rows = con.execute("SELECT name, stars FROM juftlik_players WHERE stars>0 ORDER BY stars DESC, user_id LIMIT 100").fetchall()
-        return web.json_response({"players": [{"name": n, "score": s} for n, s in rows]})
+            deep = con.execute("SELECT name, pairs, floor FROM juftlik_pyramid WHERE pairs>0 ORDER BY floor DESC, pairs DESC, user_id LIMIT 100").fetchall()
+        return web.json_response({"players": [{"name": n, "score": s} for n, s in rows], "pyramid": [{"name": n, "score": s, "floor": f} for n, s, f in deep]})
 
 
 def setup(app, db, auth, page):
@@ -301,5 +370,5 @@ def setup(app, db, auth, page):
         return web.FileResponse(page)
 
     app.add_routes([web.get("/juftlik", html), web.get("/api/juftlik/leaderboard", game.ranking)])
-    app.add_routes([web.post("/api/juftlik/" + f.__name__, f) for f in (game.state, game.start, game.flip, game.timeup, game.help, game.shop)])
+    app.add_routes([web.post("/api/juftlik/" + f.__name__, f) for f in (game.state, game.start, game.finish, game.rescue, game.tower_open, game.tower_pairs, game.shop)])
     return game

@@ -96,4 +96,8 @@ To add levels, add words to `skanvord_make.py`, raise `LEVELS` and run `python s
 
 ## Juftini top
 
-Memory game at `/juftlik` (`juftlik.html`, `juftlik.py`): 30 levels from 4x4 to 6x8, with look-alike pictures, bombs, a clock, cards that change places and levels with sets of three. The cards stay on the server, the phone learns a picture only when its card is opened. Levels are in `LEVELS` in `juftlik.py`. Money is the same as in Shashka: 1-3 for a pair (first win of a level only) and 10 for every new star. `PRICES` in `juftlik.py` and `juftlik.html` must match. The pictures are drawn as 12x12 text in `SETS` in `juftlik.html`; each set needs 12 shapes.
+Memory game at `/juftlik` (`juftlik.html`, `juftlik.py`): 30 levels from 4x4 to 6x8 against the clock, with look-alike pictures, bombs, cards that change places and levels with sets of three. After level 30 an endless pyramid opens: 6x6 on top, 20 floors down to 200x200, and the last floor repeats. Levels are in `LEVELS`, floors in `PYRAMID` in `juftlik.py` and `FLOORS` in `juftlik.html`.
+
+The phone gets the cards when a game starts, so a card opens without waiting for the network; a player who reads the page code can therefore see them. The server plays the game again from the list of opened cards before it pays. The rules and the random numbers are written twice, in `juftlik.py` and `juftlik.html`: change both.
+
+Money is the same as in Shashka: 1-3 for a pair (first win of a level only), 10 for every new star, in the pyramid 1 for 5 pairs and the width of a floor for opening it. `PRICES` in both files must match. The pictures are drawn as 12x12 text in `SETS` in `juftlik.html`; each set needs 12 shapes.
